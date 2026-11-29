@@ -102,3 +102,14 @@
 - Åtgärd: bytte admin-lösenordet direkt i Unleash UI (appen är publik på internet)
 - Att undersöka: varför variabeln inte användes
 - Lärdom: kontrollera alltid att standardlösenord faktiskt är bytta, lita inte bara på konfigurationen
+
+
+## Steg 13: Flask i Azure
+- Container App ca-flask med image från ACR
+- UNLEASH_URL är en referens till Unleash-appens adress
+- API-nyckeln skapas av Terraform, sparas i Key Vault, används av både Unleash och Flask
+  (verifierad med curl mot /api/client/features → 200)
+- max_replicas = 1 eftersom appen sparar uppgifter i minnet (samma skäl som en Gunicorn-worker)
+- min_replicas = 0, skalar ner när ingen använder den (kallstart vid första anropet)
+- Resultat: flaggan styr appen live i Azure, priority syns med flaggan på och försvinner med den av
+

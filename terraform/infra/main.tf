@@ -323,3 +323,75 @@ resource "azurerm_container_app" "unleash" {
     azurerm_role_assignment.kv_apps,
   ]
 }
+
+
+# ---------- 5f: Flask ----------
+
+resource "azurerm_container_app" "flask" {
+  name                         = "ca-flask"
+  resource_group_name          = azurerm_resource_group.main.name
+  container_app_environment_id = azurerm_container_app_environment.main.id
+  revision_mode                = "Single"
+  workload_profile_name        = "Consumption"
+
+  identity {
+    type         = "UserAssigned"
+    identity_ids = [azurerm_user_assigned_identity.apps.id]
+  }
+
+  registry {
+    server   = azurerm_container_registry.main.login_server
+    identity = azurerm_user_assigned_identity.apps.id
+  }
+
+  # Samma nyckel som Unleash skapade, hämtad från Key Vault
+  secret {
+    name                = "unleash-token"
+    key_vault_secret_id = azurerm_key_vault_secret.unleash_backend_token.versionless_id
+    identity            = azurerm_user_assigned_identity.apps.id
+  }
+
+  template {
+    min_replicas = 0 # skalar ner till noll när ingen använder appen
+    max_replicas = 1 # appen sparar uppgifter i minnet, så bara EN kopia
+
+    container {
+      name   = "flask"
+      image  = "${azurerm_container_registry.main.login_server}/flask:v1"
+      cpu    = 0.25
+      memory = "0.5Gi"
+
+      # Samma variabler som i docker-compose, men pekar på Unleash i Azure
+      env {
+        name  = "UNLEASH_URL"
+        value = "https://${azurerm_container_app.unleash.ingress[0].fqdn}/api"
+      }
+      env {
+        name        = "UNLEASH_API_TOKEN"
+        secret_name = "unleash-token"
+      }
+
+      liveness_probe {
+        transport = "HTTP"
+        port      = 3000
+        path      = "/"
+      }
+    }
+  }
+
+  ingress {
+    external_enabled           = true
+    target_port                = 3000
+    allow_insecure_connections = false
+
+    traffic_weight {
+      percentage      = 100
+      latest_revision = true
+    }
+  }
+
+  depends_on = [
+    azurerm_role_assignment.acr_pull,
+    azurerm_role_assignment.kv_apps,
+  ]
+}
