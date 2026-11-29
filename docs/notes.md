@@ -113,3 +113,9 @@
 - min_replicas = 0, skalar ner när ingen använder den (kallstart vid första anropet)
 - Resultat: flaggan styr appen live i Azure, priority syns med flaggan på och försvinner med den av
 
+## Steg 14: Domän
+- Köpte omertiftikci.com hos Namecheap (Domain Privacy på, inga tillägg)
+- DNS-zonen ligger i bootstrap, inte infra: namnservrarna måste vara stabila,
+  annars skulle varje terraform destroy kräva ändring hos registraren
+- Bytte namnservrar hos Namecheap till Azures fyra (Custom DNS)
+- Verifierade med nslookup mot 8.8.8.8: alla fyra namnservrar är azure-dns

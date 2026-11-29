@@ -22,3 +22,10 @@ resource "azurerm_storage_container" "tfstate" {
   storage_account_id    = azurerm_storage_account.main.id
   container_access_type = "private"
 }
+
+# DNS-zon för domänen. Ligger i bootstrap så att den aldrig rivs,
+# och namnservrarna hos Namecheap aldrig behöver ändras igen.
+resource "azurerm_dns_zone" "main" {
+  name                = "omertiftikci.com"
+  resource_group_name = azurerm_resource_group.main.name
+}
