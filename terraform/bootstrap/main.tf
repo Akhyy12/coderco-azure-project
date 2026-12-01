@@ -29,3 +29,21 @@ resource "azurerm_dns_zone" "main" {
   name                = "omertiftikci.com"
   resource_group_name = azurerm_resource_group.main.name
 }
+
+# Identitet som GitHub Actions loggar in som (OIDC, inga lösenord).
+# Ligger i bootstrap så att client_id aldrig ändras när infra rivs.
+resource "azurerm_user_assigned_identity" "github" {
+  name                = "id-github-actions"
+  resource_group_name = azurerm_resource_group.main.name
+  location            = azurerm_resource_group.main.location
+}
+
+# Azure litar BARA på main-branchen i just ditt repo
+resource "azurerm_federated_identity_credential" "github_main" {
+  name                = "github-main"
+  resource_group_name = azurerm_resource_group.main.name
+  parent_id           = azurerm_user_assigned_identity.github.id
+  audience            = ["api://AzureADTokenExchange"]
+  issuer              = "https://token.actions.githubusercontent.com"
+  subject             = "repo:Akhyy12/coderco-azure-project:ref:refs/heads/main"
+}

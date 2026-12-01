@@ -5,3 +5,7 @@ output "unleash_url" {
 output "flask_url" {
   value = "https://${azurerm_container_app.flask.ingress[0].fqdn}"
 }
+
+output "tm_url" {
+  value = "https://tm.omertiftikci.com"
+}

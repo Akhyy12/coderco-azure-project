@@ -42,20 +42,17 @@ resource "azurerm_subnet" "db" {
 
 # ---------- 4b: PostgreSQL ----------
 
-# Starkt lösenord som Terraform genererar (ingen människa skriver det)
 resource "random_password" "db" {
   length           = 24
   special          = true
   override_special = "!#%*-_=+"
 }
 
-# Privat DNS: gör att apparna hittar databasen med namn, inte IP
 resource "azurerm_private_dns_zone" "postgres" {
   name                = "unleash.postgres.database.azure.com"
   resource_group_name = azurerm_resource_group.main.name
 }
 
-# Kopplar DNS-zonen till vårt VNet
 resource "azurerm_private_dns_zone_virtual_network_link" "postgres" {
   name                  = "postgres-vnet-link"
   private_dns_zone_name = azurerm_private_dns_zone.postgres.name
@@ -63,7 +60,6 @@ resource "azurerm_private_dns_zone_virtual_network_link" "postgres" {
   resource_group_name   = azurerm_resource_group.main.name
 }
 
-# Själva databasservern, i det privata subnätet
 resource "azurerm_postgresql_flexible_server" "main" {
   name                          = "psql-omer-unleash-ne"
   resource_group_name           = azurerm_resource_group.main.name
@@ -76,18 +72,17 @@ resource "azurerm_postgresql_flexible_server" "main" {
   administrator_login    = "unleashadmin"
   administrator_password = random_password.db.result
 
-  sku_name              = "B_Standard_B1ms" # minsta och billigaste nivån
+  sku_name              = "B_Standard_B1ms"
   storage_mb            = 32768
   backup_retention_days = 7
 
   depends_on = [azurerm_private_dns_zone_virtual_network_link.postgres]
 
   lifecycle {
-    ignore_changes = [zone] # Azure väljer zon själv, ignorera den
+    ignore_changes = [zone]
   }
 }
 
-# Databasen som Unleash ska använda
 resource "azurerm_postgresql_flexible_server_database" "unleash" {
   name      = "unleash"
   server_id = azurerm_postgresql_flexible_server.main.id
@@ -97,7 +92,6 @@ resource "azurerm_postgresql_flexible_server_database" "unleash" {
 
 # ---------- 4c: Key Vault ----------
 
-# Info om dig som kör Terraform (tenant och ditt användar-ID)
 data "azurerm_client_config" "current" {}
 
 resource "azurerm_key_vault" "main" {
@@ -106,19 +100,17 @@ resource "azurerm_key_vault" "main" {
   location                   = azurerm_resource_group.main.location
   tenant_id                  = data.azurerm_client_config.current.tenant_id
   sku_name                   = "standard"
-  rbac_authorization_enabled = true  # behörigheter styrs med roller
-  purge_protection_enabled   = false # så att destroy och apply fungerar igen
+  rbac_authorization_enabled = true
+  purge_protection_enabled   = false
   soft_delete_retention_days = 7
 }
 
-# Ger dig rätt att skriva hemligheter i Key Vault
 resource "azurerm_role_assignment" "kv_me" {
   scope                = azurerm_key_vault.main.id
   role_definition_name = "Key Vault Secrets Officer"
   principal_id         = data.azurerm_client_config.current.object_id
 }
 
-# Databaslösenordet sparas i Key Vault
 resource "azurerm_key_vault_secret" "db_password" {
   name         = "db-password"
   value        = random_password.db.result
@@ -137,24 +129,20 @@ resource "azurerm_container_registry" "main" {
   admin_enabled       = false
 }
 
-
 # ---------- 5c: Identitet och behörigheter ----------
 
-# Apparnas "ID-kort"
 resource "azurerm_user_assigned_identity" "apps" {
   name                = "id-unleash-apps"
   resource_group_name = azurerm_resource_group.main.name
   location            = azurerm_resource_group.main.location
 }
 
-# Får HÄMTA images från ACR (inte pusha eller radera)
 resource "azurerm_role_assignment" "acr_pull" {
   scope                = azurerm_container_registry.main.id
   role_definition_name = "AcrPull"
   principal_id         = azurerm_user_assigned_identity.apps.principal_id
 }
 
-# Får LÄSA hemligheter i Key Vault (inte skriva eller radera)
 resource "azurerm_role_assignment" "kv_apps" {
   scope                = azurerm_key_vault.main.id
   role_definition_name = "Key Vault Secrets User"
@@ -163,7 +151,6 @@ resource "azurerm_role_assignment" "kv_apps" {
 
 # ---------- 5d: Container Apps Environment ----------
 
-# Hit skickas apparnas loggar
 resource "azurerm_log_analytics_workspace" "main" {
   name                = "log-unleash-dev"
   resource_group_name = azurerm_resource_group.main.name
@@ -172,7 +159,6 @@ resource "azurerm_log_analytics_workspace" "main" {
   retention_in_days   = 30
 }
 
-# "Huset" för apparna, i snet-apps
 resource "azurerm_container_app_environment" "main" {
   name                       = "cae-unleash-dev"
   resource_group_name        = azurerm_resource_group.main.name
@@ -188,13 +174,11 @@ resource "azurerm_container_app_environment" "main" {
 
 # ---------- 5e: Unleash ----------
 
-# Starkt lösenord för Unleash admin (ersätter unleash4all)
 resource "random_password" "unleash_admin" {
   length  = 24
   special = false
 }
 
-# Hemlig del av API-nyckeln som Flask använder
 resource "random_password" "unleash_token" {
   length  = 32
   special = false
@@ -207,7 +191,6 @@ resource "azurerm_key_vault_secret" "unleash_admin_password" {
   depends_on   = [azurerm_role_assignment.kv_me]
 }
 
-# Hela nyckeln: projekt:miljö.hemlighet
 resource "azurerm_key_vault_secret" "unleash_backend_token" {
   name         = "unleash-backend-token"
   value        = "default:development.${random_password.unleash_token.result}"
@@ -222,19 +205,16 @@ resource "azurerm_container_app" "unleash" {
   revision_mode                = "Single"
   workload_profile_name        = "Consumption"
 
-  # Appens ID-kort
   identity {
     type         = "UserAssigned"
     identity_ids = [azurerm_user_assigned_identity.apps.id]
   }
 
-  # Hämtar imagen från ACR med ID-kortet, inget lösenord
   registry {
     server   = azurerm_container_registry.main.login_server
     identity = azurerm_user_assigned_identity.apps.id
   }
 
-  # Hemligheter hämtas direkt från Key Vault med ID-kortet
   secret {
     name                = "db-password"
     key_vault_secret_id = azurerm_key_vault_secret.db_password.versionless_id
@@ -261,7 +241,6 @@ resource "azurerm_container_app" "unleash" {
       cpu    = 0.5
       memory = "1Gi"
 
-      # Samma variabler som i docker-compose, men pekar på Azure
       env {
         name  = "DATABASE_HOST"
         value = azurerm_postgresql_flexible_server.main.fqdn
@@ -291,7 +270,6 @@ resource "azurerm_container_app" "unleash" {
         secret_name = "backend-token"
       }
 
-      # Azure kollar /health, samma endpoint som din Dockerfile
       liveness_probe {
         transport     = "HTTP"
         port          = 4242
@@ -317,13 +295,16 @@ resource "azurerm_container_app" "unleash" {
     }
   }
 
-  # Behörigheterna måste finnas innan appen försöker hämta image och hemligheter
+  # NYTT: pipelinen äger image-taggen, Terraform äger resten
+  lifecycle {
+    ignore_changes = [template[0].container[0].image]
+  }
+
   depends_on = [
     azurerm_role_assignment.acr_pull,
     azurerm_role_assignment.kv_apps,
   ]
 }
-
 
 # ---------- 5f: Flask ----------
 
@@ -344,7 +325,6 @@ resource "azurerm_container_app" "flask" {
     identity = azurerm_user_assigned_identity.apps.id
   }
 
-  # Samma nyckel som Unleash skapade, hämtad från Key Vault
   secret {
     name                = "unleash-token"
     key_vault_secret_id = azurerm_key_vault_secret.unleash_backend_token.versionless_id
@@ -352,8 +332,8 @@ resource "azurerm_container_app" "flask" {
   }
 
   template {
-    min_replicas = 0 # skalar ner till noll när ingen använder appen
-    max_replicas = 1 # appen sparar uppgifter i minnet, så bara EN kopia
+    min_replicas = 0
+    max_replicas = 1
 
     container {
       name   = "flask"
@@ -361,7 +341,6 @@ resource "azurerm_container_app" "flask" {
       cpu    = 0.25
       memory = "0.5Gi"
 
-      # Samma variabler som i docker-compose, men pekar på Unleash i Azure
       env {
         name  = "UNLEASH_URL"
         value = "https://${azurerm_container_app.unleash.ingress[0].fqdn}/api"
@@ -390,8 +369,134 @@ resource "azurerm_container_app" "flask" {
     }
   }
 
+  # NYTT: pipelinen äger image-taggen, Terraform äger resten
+  lifecycle {
+    ignore_changes = [template[0].container[0].image]
+  }
+
   depends_on = [
     azurerm_role_assignment.acr_pull,
     azurerm_role_assignment.kv_apps,
   ]
+}
+
+# ---------- 6b: Front Door ----------
+
+data "azurerm_dns_zone" "main" {
+  name                = "omertiftikci.com"
+  resource_group_name = "rg-unleash-terraform"
+}
+
+resource "azurerm_cdn_frontdoor_profile" "main" {
+  name                = "afd-unleash-dev"
+  resource_group_name = azurerm_resource_group.main.name
+  sku_name            = "Standard_AzureFrontDoor"
+}
+
+resource "azurerm_cdn_frontdoor_endpoint" "main" {
+  name                     = "tm-omertiftikci"
+  cdn_frontdoor_profile_id = azurerm_cdn_frontdoor_profile.main.id
+}
+
+resource "azurerm_cdn_frontdoor_origin_group" "flask" {
+  name                     = "og-flask"
+  cdn_frontdoor_profile_id = azurerm_cdn_frontdoor_profile.main.id
+
+  load_balancing {
+    sample_size                 = 4
+    successful_samples_required = 3
+  }
+
+  health_probe {
+    path                = "/"
+    protocol            = "Https"
+    request_type        = "GET"
+    interval_in_seconds = 100
+  }
+}
+
+resource "azurerm_cdn_frontdoor_origin" "flask" {
+  name                           = "origin-flask"
+  cdn_frontdoor_origin_group_id  = azurerm_cdn_frontdoor_origin_group.flask.id
+  enabled                        = true
+  host_name                      = azurerm_container_app.flask.ingress[0].fqdn
+  origin_host_header             = azurerm_container_app.flask.ingress[0].fqdn
+  http_port                      = 80
+  https_port                     = 443
+  certificate_name_check_enabled = true
+  priority                       = 1
+  weight                         = 1000
+}
+
+resource "azurerm_cdn_frontdoor_custom_domain" "tm" {
+  name                     = "tm-omertiftikci-com"
+  cdn_frontdoor_profile_id = azurerm_cdn_frontdoor_profile.main.id
+  dns_zone_id              = data.azurerm_dns_zone.main.id
+  host_name                = "tm.omertiftikci.com"
+
+  tls {
+    certificate_type = "ManagedCertificate"
+    minimum_version  = "TLS12"
+  }
+}
+
+resource "azurerm_dns_txt_record" "tm_validation" {
+  name                = "_dnsauth.tm"
+  zone_name           = data.azurerm_dns_zone.main.name
+  resource_group_name = data.azurerm_dns_zone.main.resource_group_name
+  ttl                 = 3600
+
+  record {
+    value = azurerm_cdn_frontdoor_custom_domain.tm.validation_token
+  }
+}
+
+resource "azurerm_cdn_frontdoor_route" "flask" {
+  name                            = "route-flask"
+  cdn_frontdoor_endpoint_id       = azurerm_cdn_frontdoor_endpoint.main.id
+  cdn_frontdoor_origin_group_id   = azurerm_cdn_frontdoor_origin_group.flask.id
+  cdn_frontdoor_origin_ids        = [azurerm_cdn_frontdoor_origin.flask.id]
+  cdn_frontdoor_custom_domain_ids = [azurerm_cdn_frontdoor_custom_domain.tm.id]
+  supported_protocols             = ["Http", "Https"]
+  patterns_to_match               = ["/*"]
+  forwarding_protocol             = "HttpsOnly"
+  https_redirect_enabled          = true
+  link_to_default_domain          = true
+}
+
+resource "azurerm_cdn_frontdoor_custom_domain_association" "tm" {
+  cdn_frontdoor_custom_domain_id = azurerm_cdn_frontdoor_custom_domain.tm.id
+  cdn_frontdoor_route_ids        = [azurerm_cdn_frontdoor_route.flask.id]
+}
+
+resource "azurerm_dns_cname_record" "tm" {
+  name                = "tm"
+  zone_name           = data.azurerm_dns_zone.main.name
+  resource_group_name = data.azurerm_dns_zone.main.resource_group_name
+  ttl                 = 3600
+  record              = azurerm_cdn_frontdoor_endpoint.main.host_name
+
+  depends_on = [
+    azurerm_cdn_frontdoor_route.flask,
+    azurerm_cdn_frontdoor_custom_domain_association.tm,
+  ]
+}
+
+# ---------- 7: NYTT, behörigheter för GitHub Actions ----------
+
+data "azurerm_user_assigned_identity" "github" {
+  name                = "id-github-actions"
+  resource_group_name = "rg-unleash-terraform"
+}
+
+resource "azurerm_role_assignment" "github_acr_push" {
+  scope                = azurerm_container_registry.main.id
+  role_definition_name = "AcrPush"
+  principal_id         = data.azurerm_user_assigned_identity.github.principal_id
+}
+
+resource "azurerm_role_assignment" "github_deploy" {
+  scope                = azurerm_resource_group.main.id
+  role_definition_name = "Contributor"
+  principal_id         = data.azurerm_user_assigned_identity.github.principal_id
 }
