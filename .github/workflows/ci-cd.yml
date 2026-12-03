@@ -1,0 +1,96 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "unleash/**"
+      - ".github/workflows/ci-cd.yml"
+  workflow_dispatch:
+
+permissions:
+  id-token: write   # krävs för OIDC
+  contents: read
+
+env:
+  ACR_NAME: acrunleashdev
+  RESOURCE_GROUP: rg-unleash-app
+
+jobs:
+  test:
+    name: Test Flask app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r app/requirements.txt
+
+      - name: Check syntax
+        run: python -m compileall -q app
+
+      - name: Smoke test (appen startar och svarar)
+        working-directory: app
+        env:
+          UNLEASH_URL: http://localhost:4242/api
+          UNLEASH_API_TOKEN: dummy
+        run: |
+          python -c "import app; r = app.app.test_client().get('/tasks'); assert r.status_code == 200, r.status_code; print('Smoke test OK')"
+
+  build-push-deploy:
+    name: Build, scan, push, deploy (${{ matrix.name }})
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - name: flask
+            context: app
+            containerapp: ca-flask
+          - name: unleash
+            context: unleash
+            containerapp: ca-unleash
+
+    env:
+      IMAGE: acrunleashdev.azurecr.io/${{ matrix.name }}:${{ github.sha }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to Azure (OIDC, inga lösenord)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Log in to ACR
+        run: az acr login --name $ACR_NAME
+
+      - name: Build image
+        run: docker build -t $IMAGE ./${{ matrix.context }}
+
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Push image
+        run: docker push $IMAGE
+
+      - name: Deploy to Container App
+        run: |
+          az config set extension.use_dynamic_install=yes_without_prompt
+          az containerapp update \
+            --name ${{ matrix.containerapp }} \
+            --resource-group $RESOURCE_GROUP \
+            --image $IMAGE
+            
