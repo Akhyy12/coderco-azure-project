@@ -45,5 +45,5 @@ resource "azurerm_federated_identity_credential" "github_main" {
   parent_id           = azurerm_user_assigned_identity.github.id
   audience            = ["api://AzureADTokenExchange"]
   issuer              = "https://token.actions.githubusercontent.com"
-  subject             = "repo:Akhyy12/coderco-azure-project:ref:refs/heads/main"
+  subject             = "repo:Akhyy12@232551973/coderco-azure-project@1455476705:ref:refs/heads/main"
 }

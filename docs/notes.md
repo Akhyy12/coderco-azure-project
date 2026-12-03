@@ -119,3 +119,8 @@
   annars skulle varje terraform destroy kräva ändring hos registraren
 - Bytte namnservrar hos Namecheap till Azures fyra (Custom DNS)
 - Verifierade med nslookup mot 8.8.8.8: alla fyra namnservrar är azure-dns
+
+- TODO: skärmdump på https://tm.omertiftikci.com med hänglåset, efter att appens utseende har bytts
+
+- Certifikatet tog en stund efter "Approved" (spridning till Front Doors servrar), fungerade sedan utan varning
+- Använde inte curl -k för att komma runt felet, väntade in rätt certifikat
