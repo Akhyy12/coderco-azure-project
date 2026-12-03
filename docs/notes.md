@@ -124,3 +124,27 @@
 
 - Certifikatet tog en stund efter "Approved" (spridning till Front Doors servrar), fungerade sedan utan varning
 - Använde inte curl -k för att komma runt felet, väntade in rätt certifikat
+
+
+- Trivy stoppade Unleash-imagen: 3 kritiska CVE:er i Unleash egna paket (node-tar m.fl.)
+- Testade v7 och v8 lokalt med Trivy: båda sårbara, ingen rättad version finns
+- Beslut: dokumenterat undantag i unleash/.trivyignore med motivering och utgångsdatum (exp:)
+- Flask skannas fortfarande utan undantag. fail-fast: false så att apparna inte stoppar varandra
+
+
+- "Re-run" kör om med workflow-filen från den GAMLA commiten.
+  Efter ändringar i workflow-filen: kontrollera att körningen hör till rätt commit.
+
+
+## Steg 16: CI/CD med GitHub Actions
+- Pipeline: test (syntax + smoke test) → build → Trivy → push till ACR → deploy till Container Apps
+- OIDC: GitHub-identiteten ligger i bootstrap (stabilt client_id), AcrPush + Contributor på projektets resursgrupp
+- Images taggas med commit-SHA, så man vet exakt vilken kod som körs
+- Terraform ignorerar image-taggen (lifecycle ignore_changes): Terraform äger infran, pipelinen äger versionen
+- Problem 1: OIDC-subject saknade GitHubs ID-nummer → läste felet, uppdaterade subject
+- Problem 2: fail-fast avbröt Flask när Unleash föll → fail-fast: false
+- Problem 3: Trivy hittade 3 kritiska CVE:er i Unleash egna paket (v7 och v8) →
+  dokumenterat undantag i unleash/.trivyignore med utgångsdatum. Flask skannas utan undantag
+- Lärdom: "Re-run" använder workflow-filen från den gamla commiten
+
+![CI/CD pipeline](images/12-cicd-pipeline.png)
