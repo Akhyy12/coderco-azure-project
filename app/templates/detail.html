@@ -1,0 +1,273 @@
+{% extends "base.html" %}
+{% block title %}{{ a.company }} – Spåret{% endblock %}
+{% block content %}
+
+<a class="back" href="{{ url_for('board') }}">Tavlan</a>
+
+<header class="detail-head">
+  <div>
+    <h1>{{ a.company }}</h1>
+    <p class="detail-role">{{ a.role }}</p>
+  </div>
+  <span class="badge badge-{{ a.status }}">{{ LABELS[a.status] }}</span>
+</header>
+
+{% set current_index = STATIONS.index(a.status) if a.status in STATIONS else -1 %}
+<section class="journey{% if a.status == 'rejected' %} is-rejected{% endif %}"
+         aria-label="Var ansökan befinner sig"
+         data-current="{{ current_index }}"
+         data-from="{{ STATIONS.index(moved_from) if moved_from in STATIONS else '' }}">
+  <ol class="journey-line">
+    {% for stop in stops %}
+      <li class="journey-stop{% if stop.reached %} is-reached{% endif %}{% if stop.status == a.status %} is-here{% endif %}">
+        <span class="journey-dot" aria-hidden="true"></span>
+        <span class="journey-name">{{ stop.label }}</span>
+        <span class="journey-date num">{{ stop.at|datum }}</span>
+      </li>
+    {% endfor %}
+  </ol>
+  {% if current_index >= 0 %}
+    <span class="journey-progress" aria-hidden="true"></span>
+    <span class="journey-train" aria-hidden="true"></span>
+  {% endif %}
+  {% if rejected_at %}
+    <p class="journey-end">Fick nej {{ rejected_at|datum }}. Linjen slutar här.</p>
+  {% endif %}
+</section>
+
+{% if moves %}
+  <div class="moves">
+    {% for m in moves %}
+      <form method="post" action="{{ url_for('move', app_id=a.id) }}">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <input type="hidden" name="status" value="{{ m }}">
+        <button class="button{% if m == 'rejected' %} button-quiet{% endif %}" type="submit">
+          {% if m == 'rejected' %}Fick nej{% else %}Flytta till {{ LABELS[m] }}{% endif %}
+        </button>
+      </form>
+    {% endfor %}
+  </div>
+{% endif %}
+
+<div class="detail-grid">
+  <div class="detail-main">
+
+    <section class="panel" id="intervjuer">
+      <div class="panel-head">
+        <h2>Intervjuer</h2>
+      </div>
+      {% for i in interviews %}
+        <article class="interview{% if i.starts_at < now_utc %} is-past{% endif %}">
+          <div class="interview-when">
+            <span class="interview-day">{{ i.starts_at|tid }}</span>
+            <span class="interview-kind">{{ INTERVIEW_KINDS[i.kind] }}{% if i.with_whom %} med {{ i.with_whom }}{% endif %}</span>
+            {% if i.location %}<span class="muted">{{ i.location }}</span>{% endif %}
+          </div>
+          {% if i.prep %}
+            <div class="interview-block"><h3>Förberedelse</h3><p class="prose">{{ i.prep }}</p></div>
+          {% endif %}
+          {% if i.starts_at < now_utc %}
+          <details class="interview-block"{% if i.outcome %} open{% endif %}>
+            <summary>{% if i.outcome %}Hur det gick{% else %}Skriv hur det gick{% endif %}</summary>
+            <form method="post" action="{{ url_for('interview_outcome', interview_id=i.id) }}" class="inline-form">
+              <input type="hidden" name="csrf" value="{{ csrf_token }}">
+              <label class="visually-hidden" for="outcome-{{ i.id }}">Hur det gick</label>
+              <textarea id="outcome-{{ i.id }}" name="outcome" rows="3" placeholder="Vad frågade de? Vad gick bra? Nästa steg?">{{ i.outcome or '' }}</textarea>
+              <button class="button button-small button-quiet" type="submit">Spara</button>
+            </form>
+          </details>
+          {% endif %}
+          <div class="interview-actions">
+            <a class="text-button" href="{{ url_for('interview_ics', interview_id=i.id) }}">Lägg i kalendern</a>
+            <form method="post" action="{{ url_for('delete_interview', interview_id=i.id) }}" data-confirm="Ta bort intervjun?">
+              <input type="hidden" name="csrf" value="{{ csrf_token }}">
+              <button class="text-button danger" type="submit">Ta bort</button>
+            </form>
+          </div>
+        </article>
+      {% endfor %}
+
+      {% set f = interview_form or {} %}
+      <details class="book"{% if interview_errors or not interviews %} open{% endif %}>
+        <summary>Boka in en intervju</summary>
+        <form method="post" action="{{ url_for('add_interview', app_id=a.id) }}" class="form form-compact" novalidate>
+          <input type="hidden" name="csrf" value="{{ csrf_token }}">
+          <div class="field-row">
+            <div class="field{% if interview_errors.get('when') %} has-error{% endif %}">
+              <label for="day">Datum</label>
+              <input id="day" name="day" type="date" value="{{ f.get('day', '') }}" required>
+            </div>
+            <div class="field{% if interview_errors.get('when') %} has-error{% endif %}">
+              <label for="time">Tid</label>
+              <input id="time" name="time" type="time" value="{{ f.get('time', '') }}" required>
+            </div>
+            <div class="field{% if interview_errors.get('kind') %} has-error{% endif %}">
+              <label for="kind">Typ</label>
+              <select id="kind" name="kind">
+                {% for key, label in INTERVIEW_KINDS.items() %}
+                  <option value="{{ key }}" {% if f.get('kind') == key %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          {% if interview_errors.get('when') %}<p class="field-error">{{ interview_errors.when }}</p>{% endif %}
+          <div class="field-row">
+            <div class="field">
+              <label for="with_whom">Med vem <span class="optional">(valfritt)</span></label>
+              <input id="with_whom" name="with_whom" type="text" value="{{ f.get('with_whom', '') }}" placeholder="Stina, rekryterare">
+            </div>
+            <div class="field">
+              <label for="ilocation">Plats eller länk <span class="optional">(valfritt)</span></label>
+              <input id="ilocation" name="location" type="text" value="{{ f.get('location', '') }}" placeholder="Teams, eller Kista Science Tower">
+            </div>
+          </div>
+          <div class="field">
+            <label for="prep">Förberedelse <span class="optional">(valfritt)</span></label>
+            <textarea id="prep" name="prep" rows="4" placeholder="Frågor du vill ställa, saker att läsa på, exempel du vill ta upp">{{ f.get('prep', '') }}</textarea>
+          </div>
+          <button class="button" type="submit">Boka intervju</button>
+        </form>
+      </details>
+    </section>
+
+    <section class="panel" id="tidslinje">
+      <div class="panel-head"><h2>Tidslinje</h2></div>
+      <form method="post" action="{{ url_for('add_note', app_id=a.id) }}" class="note-form">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <label class="visually-hidden" for="note">Ny anteckning</label>
+        <textarea id="note" name="body" rows="2" placeholder="Skriv vad som hänt, t.ex. att du ringt rekryteraren" required></textarea>
+        <button class="button button-small" type="submit">Lägg till</button>
+      </form>
+      <ol class="timeline">
+        {% for e in events %}
+          <li class="event event-{{ e.kind }}{% if e.status %} event-{{ e.status }}{% endif %}">
+            <span class="event-dot" aria-hidden="true"></span>
+            <div class="event-body">
+              {% if e.kind == 'status' %}
+                <p>Flyttad till <strong>{{ LABELS[e.status] }}</strong></p>
+              {% elif e.kind == 'created' %}
+                <p>Ansökan skapad</p>
+              {% elif e.kind == 'imported' %}
+                <p>Hämtad från Platsbanken</p>
+              {% elif e.kind == 'interview' %}
+                <p>Intervju inbokad: {{ e.body }}</p>
+              {% elif e.kind == 'document' %}
+                <p>Laddade upp {{ e.body }}</p>
+              {% elif e.kind == 'reminder' %}
+                <p class="muted">{{ e.body }}</p>
+              {% else %}
+                <p class="prose">{{ e.body }}</p>
+              {% endif %}
+              <time class="event-time" datetime="{{ e.created_at.isoformat() }}">{{ e.created_at|tid(weekday=False) }}</time>
+            </div>
+          </li>
+        {% endfor %}
+      </ol>
+    </section>
+  </div>
+
+  <aside class="detail-side">
+    <dl class="facts">
+      <div><dt>Sökt</dt><dd>{{ a.applied_on|datum(year=True) if a.applied_on else 'Inte än' }}</dd></div>
+      {% if a.deadline %}<div><dt>Sista ansökningsdag</dt><dd{% if a.deadline_soon %} class="warn"{% endif %}>{{ a.deadline|datum(year=True) }}</dd></div>{% endif %}
+      {% if a.location or a.work_mode %}
+        <div><dt>Plats</dt><dd>{{ a.location or '' }}{% if a.location and a.work_mode %}, {% endif %}{% if a.work_mode %}{{ WORK_MODES[a.work_mode]|lower if a.location else WORK_MODES[a.work_mode] }}{% endif %}</dd></div>
+      {% endif %}
+      {% if a.salary %}<div><dt>Lön</dt><dd>{{ a.salary }}</dd></div>{% endif %}
+      {% if a.contact %}<div><dt>Kontakt</dt><dd>{{ a.contact }}</dd></div>{% endif %}
+      {% if a.link %}<div><dt>Annons</dt><dd><a href="{{ a.link }}" rel="noopener noreferrer" target="_blank">Öppna annonsen</a></dd></div>{% endif %}
+      {% if a.tags %}<div><dt>Taggar</dt><dd class="tags">{% for t in a.tags %}<span class="tag">{{ t }}</span>{% endfor %}</dd></div>{% endif %}
+    </dl>
+
+    <section class="side-section" id="kontakter">
+      <h2>Kontakter</h2>
+      {% if contacts %}
+        <ul class="mini-people">
+          {% for c in contacts %}
+            <li>
+              <a href="{{ url_for('contact', contact_id=c.id) }}"><span class="avatar" aria-hidden="true">{{ c.name[:1]|upper }}</span><span><strong>{{ c.name }}</strong>{% if c.title %}<span class="muted">{{ c.title }}</span>{% endif %}</span></a>
+              <form method="post" action="{{ url_for('unlink_contact', app_id=a.id, contact_id=c.id) }}">
+                <input type="hidden" name="csrf" value="{{ csrf_token }}">
+                <button class="icon-x" type="submit" aria-label="Koppla bort {{ c.name }}">×</button>
+              </form>
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+      <details class="add-inline">
+        <summary>Koppla en kontakt</summary>
+        <form method="post" action="{{ url_for('link_contact', app_id=a.id) }}" class="stack">
+          <input type="hidden" name="csrf" value="{{ csrf_token }}">
+          {% if other_contacts %}
+            <label class="visually-hidden" for="contact_id">Befintlig kontakt</label>
+            <select id="contact_id" name="contact_id">
+              <option value="">Välj befintlig…</option>
+              {% for c in other_contacts %}<option value="{{ c.id }}">{{ c.name }}{% if c.company %} ({{ c.company }}){% endif %}</option>{% endfor %}
+            </select>
+            <span class="muted small">eller skapa ny:</span>
+          {% endif %}
+          <label class="visually-hidden" for="new-contact-name">Namn på ny kontakt</label>
+          <input id="new-contact-name" name="name" type="text" placeholder="Namn, t.ex. Stina Bengtsson">
+          <button class="button button-small button-quiet" type="submit">Koppla</button>
+        </form>
+      </details>
+    </section>
+
+    {% if flag.get('document-uploads') %}
+    <section class="side-section" id="dokument">
+      <h2>Dokument</h2>
+      {% if documents %}
+        <ul class="docs">
+          {% for d in documents %}
+            <li>
+              <a href="{{ url_for('download_document', document_id=d.id) }}">
+                <span class="doc-kind">{{ {'cv': 'CV', 'letter': 'Brev', 'other': 'Fil'}[d.kind] }}</span>
+                <span class="doc-name">{{ d.filename }}</span>
+              </a>
+              <form method="post" action="{{ url_for('delete_document', document_id=d.id) }}" data-confirm="Ta bort {{ d.filename }}?">
+                <input type="hidden" name="csrf" value="{{ csrf_token }}">
+                <button class="icon-x" type="submit" aria-label="Ta bort {{ d.filename }}">×</button>
+              </form>
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+      {% if is_demo %}
+        <p class="muted small">Uppladdning är avstängd i demot.</p>
+      {% else %}
+        <form method="post" action="{{ url_for('upload_document', app_id=a.id) }}" enctype="multipart/form-data" class="stack upload">
+          <input type="hidden" name="csrf" value="{{ csrf_token }}">
+          <label class="visually-hidden" for="kind">Typ av dokument</label>
+          <select id="kind" name="kind">
+            <option value="cv">CV</option>
+            <option value="letter">Personligt brev</option>
+            <option value="other">Annat</option>
+          </select>
+          <label class="file-drop">
+            <input type="file" name="file" accept=".pdf,.docx,.doc,.odt,.txt" required data-file-input>
+            <span data-file-label>Välj fil (PDF eller Word, max 5 MB)</span>
+          </label>
+          <button class="button button-small button-quiet" type="submit">Ladda upp</button>
+        </form>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    {% if a.notes %}
+      <section class="side-notes">
+        <h2>Om jobbet</h2>
+        <p class="prose">{{ a.notes }}</p>
+      </section>
+    {% endif %}
+
+    <div class="side-actions">
+      <a class="button button-quiet" href="{{ url_for('edit', app_id=a.id) }}">Redigera</a>
+      <form method="post" action="{{ url_for('delete', app_id=a.id) }}" data-confirm="Ta bort {{ a.company }} och allt som hör till den?">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <button class="text-button danger" type="submit">Ta bort ansökan</button>
+      </form>
+    </div>
+  </aside>
+</div>
+
+{% endblock %}

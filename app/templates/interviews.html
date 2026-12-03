@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Intervjuer – Spåret{% endblock %}
+{% block content %}
+
+<header class="page-head">
+  <h1>Intervjuer</h1>
+</header>
+
+<section class="panel">
+  <div class="panel-head"><h2>Kommande</h2></div>
+  {% if upcoming %}
+    <ul class="agenda agenda-large">
+      {% for i in upcoming %}
+        <li>
+          <a href="{{ url_for('detail', app_id=i.application_id) }}#intervjuer">
+            <span class="agenda-when"><span class="agenda-rel">{{ i.starts_at|relativ }}</span>{{ i.starts_at|tid }}</span>
+            <span class="agenda-what">
+              <strong>{{ i.company }}</strong>{{ i.role }}
+              <span class="muted">{{ INTERVIEW_KINDS[i.kind] }}{% if i.with_whom %} med {{ i.with_whom }}{% endif %}{% if i.location %}, {{ i.location }}{% endif %}</span>
+            </span>
+            {% if i.prep %}<span class="agenda-flag">Förberedd</span>{% endif %}
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="muted">Inga inbokade intervjuer. Öppna en ansökan och boka in intervjun där, så får du den här och i kalendern.</p>
+  {% endif %}
+</section>
+
+{% if past %}
+  <section class="panel">
+    <div class="panel-head"><h2>Tidigare</h2></div>
+    <ul class="agenda">
+      {% for i in past %}
+        <li>
+          <a href="{{ url_for('detail', app_id=i.application_id) }}#intervjuer">
+            <span class="agenda-when">{{ i.starts_at|datum(year=True) }}</span>
+            <span class="agenda-what"><strong>{{ i.company }}</strong>{{ INTERVIEW_KINDS[i.kind] }}</span>
+            {% if not i.outcome %}<span class="agenda-flag agenda-flag-todo">Skriv hur det gick</span>{% endif %}
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endif %}
+
+{% endblock %}

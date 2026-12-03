@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}{{ c.name }} – Spåret{% endblock %}
+{% block content %}
+
+<a class="back" href="{{ url_for('contacts') }}">Kontakter</a>
+
+<header class="detail-head">
+  <div class="person-head">
+    <span class="avatar avatar-large" aria-hidden="true">{{ c.name[:1]|upper }}</span>
+    <div>
+      <h1>{{ c.name }}</h1>
+      {% if c.title or c.company %}<p class="detail-role">{{ c.title or '' }}{% if c.title and c.company %}, {% endif %}{{ c.company or '' }}</p>{% endif %}
+    </div>
+  </div>
+</header>
+
+<div class="detail-grid">
+  <div class="detail-main">
+    <section class="panel">
+      <div class="panel-head"><h2>Ansökningar</h2></div>
+      {% if applications %}
+        <ul class="agenda">
+          {% for a in applications %}
+            <li><a href="{{ url_for('detail', app_id=a.id) }}">
+              <span class="agenda-what"><strong>{{ a.company }}</strong>{{ a.role }}</span>
+              <span class="badge badge-{{ a.status }}">{{ LABELS[a.status] }}</span>
+            </a></li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">Inte kopplad till någon ansökan än. Det gör du från ansökans sida.</p>
+      {% endif %}
+    </section>
+    {% if c.notes %}
+      <section class="panel">
+        <div class="panel-head"><h2>Anteckningar</h2></div>
+        <p class="prose">{{ c.notes }}</p>
+      </section>
+    {% endif %}
+  </div>
+
+  <aside class="detail-side">
+    <dl class="facts">
+      {% if c.email %}<div><dt>E-post</dt><dd><a href="mailto:{{ c.email }}">{{ c.email }}</a></dd></div>{% endif %}
+      {% if c.phone %}<div><dt>Telefon</dt><dd><a href="tel:{{ c.phone|replace(' ', '') }}">{{ c.phone }}</a></dd></div>{% endif %}
+      {% if c.linkedin %}<div><dt>LinkedIn</dt><dd><a href="{{ c.linkedin }}" rel="noopener noreferrer" target="_blank">Öppna profilen</a></dd></div>{% endif %}
+      <div><dt>Senaste kontakt</dt><dd>{{ c.last_contacted_on|datum(year=True) if c.last_contacted_on else 'Inte angivet' }}</dd></div>
+    </dl>
+    <div class="side-actions">
+      <a class="button button-quiet" href="{{ url_for('edit_contact', contact_id=c.id) }}">Redigera</a>
+      <form method="post" action="{{ url_for('delete_contact', contact_id=c.id) }}" data-confirm="Ta bort {{ c.name }}?">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <button class="text-button danger" type="submit">Ta bort</button>
+      </form>
+    </div>
+  </aside>
+</div>
+
+{% endblock %}

@@ -1,3 +1,8 @@
-flask
+flask>=3.1,<4
+gunicorn>=23,<24
+psycopg[binary]>=3.2,<4
 UnleashClient
-gunicorn
+tzdata
+azure-identity
+azure-storage-blob
+azure-monitor-opentelemetry

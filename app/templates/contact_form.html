@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}{% if contact %}Redigera {{ contact.name }}{% else %}Ny kontakt{% endif %} – Spåret{% endblock %}
+{% block content %}
+
+{% macro field(name, label, type="text", required=False, placeholder="") %}
+  <div class="field{% if errors.get(name) %} has-error{% endif %}">
+    <label for="{{ name }}">{{ label }}{% if not required %} <span class="optional">(valfritt)</span>{% endif %}</label>
+    <input id="{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ data.get(name) or '' }}" placeholder="{{ placeholder }}"
+           {% if required %}required{% endif %} {% if errors.get(name) %}aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}>
+    {% if errors.get(name) %}<p class="field-error" id="{{ name }}-error">{{ errors[name] }}</p>{% endif %}
+  </div>
+{% endmacro %}
+
+<a class="back" href="{{ url_for('contact', contact_id=contact.id) if contact else url_for('contacts') }}">Tillbaka</a>
+
+<div class="form-page">
+  <h1>{% if contact %}Redigera {{ contact.name }}{% else %}Ny kontakt{% endif %}</h1>
+  <form class="form" method="post" novalidate>
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <div class="field-row">
+      {{ field("name", "Namn", required=True) }}
+      {{ field("company", "Företag", placeholder="Wrknest") }}
+    </div>
+    <div class="field-row">
+      {{ field("title", "Titel", placeholder="Rekryterare") }}
+      {{ field("last_contacted_on", "Senaste kontakt", type="date") }}
+    </div>
+    <div class="field-row">
+      {{ field("email", "E-post", type="email") }}
+      {{ field("phone", "Telefon", type="tel") }}
+    </div>
+    {{ field("linkedin", "LinkedIn", type="url", placeholder="https://www.linkedin.com/in/…") }}
+    <div class="field">
+      <label for="notes">Anteckningar <span class="optional">(valfritt)</span></label>
+      <textarea id="notes" name="notes" rows="4" placeholder="Hur ni fick kontakt, vad ni pratat om">{{ data.get('notes') or '' }}</textarea>
+    </div>
+    <div class="form-actions">
+      <button class="button" type="submit">{% if contact %}Spara ändringar{% else %}Spara kontakten{% endif %}</button>
+    </div>
+  </form>
+</div>
+
+{% endblock %}

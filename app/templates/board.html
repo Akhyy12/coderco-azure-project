@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Tavla – Spåret{% endblock %}
+{% block main_class %}page page-wide{% endblock %}
+{% block content %}
+
+<header class="page-head board-head">
+  <h1>Tavla</h1>
+  <p class="muted">{{ total }} ansökning{{ 'ar' if total != 1 }}{% if columns.interview %}, {{ columns.interview|length }} på intervju{% endif %}</p>
+</header>
+
+<div class="board-toolbar">
+  <div class="search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+    <label class="visually-hidden" for="search">Sök</label>
+    <input id="search" type="search" placeholder="Sök företag, roll, ort eller tagg" autocomplete="off" data-board-search>
+  </div>
+  <div class="filters" role="group" aria-label="Filtrera">
+    {% for key, label in WORK_MODES.items() %}
+      <button type="button" class="chip" data-filter-mode="{{ key }}" aria-pressed="false">{{ label }}</button>
+    {% endfor %}
+    {% for t in tags %}
+      <button type="button" class="chip chip-tag" data-filter-tag="{{ t }}" aria-pressed="false">{{ t }}</button>
+    {% endfor %}
+  </div>
+  <div class="toolbar-end">
+    <span class="result-count" data-result-count hidden></span>
+    {% if flag.get('csv-export') %}<a class="text-button" href="{{ url_for('export_csv') }}">Ladda ner CSV</a>{% endif %}
+  </div>
+</div>
+
+{% if total == 0 %}
+  <section class="first-run">
+    <svg class="first-run-line" viewBox="0 0 320 40" aria-hidden="true">
+      <path d="M20 20h280" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
+      <circle cx="20" cy="20" r="11" class="st st-saved"/>
+      <circle cx="113" cy="20" r="11" class="st st-applied"/>
+      <circle cx="207" cy="20" r="11" class="st st-interview"/>
+      <circle cx="300" cy="20" r="11" class="st st-offer"/>
+    </svg>
+    <h1>Första stationen väntar</h1>
+    <p>Lägg till ett jobb du vill söka. Sen drar du kortet vidare längs linjen när något händer, från sparad annons till erbjudande.</p>
+    <div class="first-run-actions">
+      <a class="button" href="{{ url_for('new') }}">Lägg till en ansökan</a>
+      {% if flag.get('platsbanken-import') %}<a class="button button-quiet" href="{{ url_for('new') }}#importera">Hämta från Platsbanken</a>{% endif %}
+    </div>
+  </section>
+{% else %}
+  <div class="board" data-board data-csrf="{{ csrf_token }}">
+    {% for status in STATUSES %}
+      <section class="column column-{{ status }}" data-status="{{ status }}" aria-labelledby="col-{{ status }}">
+        <header class="column-head">
+          <span class="column-dot" aria-hidden="true"></span>
+          <h2 id="col-{{ status }}">{{ LABELS[status] }}</h2>
+          <span class="column-count" data-count="{{ status }}">{{ columns[status]|length }}</span>
+        </header>
+        <ol class="cards" data-cards>
+          {% for a in columns[status] %}{% include "partials/card.html" %}{% endfor %}
+        </ol>
+        {% if status in ('saved', 'applied') %}
+          <a class="column-add" href="{{ url_for('new', status=status) }}">Lägg till {{ 'sparat jobb' if status == 'saved' else 'skickad ansökan' }}</a>
+        {% endif %}
+      </section>
+    {% endfor %}
+  </div>
+  <p class="board-hint">Dra korten mellan kolumnerna. På mobilen håller du inne kortet en stund innan du drar. Tryck / för att söka.</p>
+{% endif %}
+
+{% endblock %}

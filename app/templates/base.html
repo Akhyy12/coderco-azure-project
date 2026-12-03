@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Spåret{% endblock %}</title>
+  <meta name="color-scheme" content="light dark">
+  {# Sätter ljust/mörkt tema innan sidan ritas, så att den inte blinkar. #}
+  <script src="{{ url_for('static', filename='theme.js') }}"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <link rel="manifest" href="{{ url_for('manifest') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-192.png') }}">
+  <meta name="theme-color" content="#1f2a36">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  {% if flag.get('maintenance-mode') %}
+    <div class="maintenance" role="status">Underhåll pågår. Du kan läsa, men ändringar är pausade en stund.</div>
+  {% endif %}
+
+  {% if is_demo %}
+    <div class="demo-banner" role="status">
+      Du testar ett demo med påhittad data. Allt du gör raderas efter ett dygn.
+      <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="text-button" type="submit">Avsluta demot</button></form>
+    </div>
+  {% endif %}
+
+  {% if session.logged_in %}
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="{{ url_for('board') }}">
+        <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true">
+          <path d="M2 14h24" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+          <circle cx="8" cy="14" r="4.5" class="brand-hollow" stroke="currentColor" stroke-width="3"/>
+          <circle cx="20" cy="14" r="5" class="brand-signal"/>
+        </svg>
+        Spåret
+      </a>
+      <nav class="nav" aria-label="Huvudmeny">
+        <a href="{{ url_for('board') }}" {% if request.endpoint == 'board' %}aria-current="page"{% endif %}>Tavla</a>
+        <a href="{{ url_for('overview') }}" {% if request.endpoint == 'overview' %}aria-current="page"{% endif %}>Översikt</a>
+        <a href="{{ url_for('interviews') }}" {% if request.endpoint == 'interviews' %}aria-current="page"{% endif %}>Intervjuer</a>
+        <a href="{{ url_for('contacts') }}" {% if request.endpoint in ('contacts', 'contact', 'new_contact', 'edit_contact') %}aria-current="page"{% endif %}>Kontakter</a>
+        <a href="{{ url_for('settings') }}" {% if request.endpoint == 'settings' %}aria-current="page"{% endif %}>Inställningar</a>
+      </nav>
+      <div class="topbar-actions">
+        <button class="palette-trigger" type="button" data-palette-open aria-label="Sök och hoppa (Ctrl+K)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+          <span>Sök</span><kbd>Ctrl K</kbd>
+        </button>
+        <button class="icon-button" type="button" data-theme-toggle aria-label="Byt mellan ljust och mörkt tema">
+          <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
+        </button>
+        <form method="post" action="{{ url_for('logout') }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token }}">
+          <button class="text-button" type="submit">Logga ut</button>
+        </form>
+        <a class="button button-small" href="{{ url_for('new') }}">Ny ansökan</a>
+      </div>
+    </div>
+  </header>
+  {% endif %}
+
+  <main class="{% block main_class %}page{% endblock %}">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="notices">
+          {% for kind, text in messages %}
+            <p class="notice notice-{{ kind }}" role="status">{{ text }}</p>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <div class="toast" role="status" aria-live="polite" hidden></div>
+
+  {% if session.logged_in %}
+  {# Kommandomenyn (Ctrl+K). Fylls av app.js från /api/sok. #}
+  <div class="palette" data-palette hidden>
+    <div class="palette-backdrop" data-palette-close></div>
+    <div class="palette-box" role="dialog" aria-modal="true" aria-label="Sök och hoppa">
+      <input class="palette-input" type="text" placeholder="Sök ansökan, kontakt eller kommando" autocomplete="off" data-palette-input
+             role="combobox" aria-expanded="true" aria-controls="palette-list">
+      <ul class="palette-list" id="palette-list" role="listbox" data-palette-list
+          data-actions='[{"title":"Ny ansökan","subtitle":"Lägg till ett jobb","url":"{{ url_for('new') }}","group":"Kommandon"},{"title":"Ny kontakt","subtitle":"Rekryterare eller chef","url":"{{ url_for('new_contact') }}","group":"Kommandon"},{"title":"Tavlan","subtitle":"Alla ansökningar","url":"{{ url_for('board') }}","group":"Kommandon"},{"title":"Översikt","subtitle":"Siffror och att göra","url":"{{ url_for('overview') }}","group":"Kommandon"},{"title":"Intervjuer","subtitle":"Kommande och tidigare","url":"{{ url_for('interviews') }}","group":"Kommandon"},{"title":"Status","subtitle":"Drift och version","url":"{{ url_for('status') }}","group":"Kommandon"}]'></ul>
+      <p class="palette-hint"><kbd>↑</kbd><kbd>↓</kbd> välj <kbd>Enter</kbd> öppna <kbd>Esc</kbd> stäng</p>
+    </div>
+  </div>
+  {% endif %}
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</body>
+</html>

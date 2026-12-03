@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} – Spåret{% endblock %}
+{% block content %}
+<div class="error-page">
+  <p class="error-code num">{{ code }}</p>
+  {% if code == 404 %}
+    <h1>Den sidan finns inte på linjen</h1>
+    <p>Ansökan kan ha tagits bort, eller så är länken fel.</p>
+  {% elif code == 429 %}
+    <h1>För många demon på kort tid</h1>
+    <p>Vänta en stund och försök igen.</p>
+  {% elif code == 413 %}
+    <h1>Filen är för stor</h1>
+    <p>Max 5 MB per fil.</p>
+  {% else %}
+    <h1>Det gick inte att göra det</h1>
+    <p>{{ message }}</p>
+  {% endif %}
+  <a class="button" href="{{ url_for("board") if session.logged_in else url_for("landing") }}">{{ "Till tavlan" if session.logged_in else "Till startsidan" }}</a>
+</div>
+{% endblock %}

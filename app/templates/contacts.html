@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Kontakter – Spåret{% endblock %}
+{% block content %}
+
+<header class="page-head page-head-split">
+  <h1>Kontakter</h1>
+  <a class="button" href="{{ url_for('new_contact') }}">Ny kontakt</a>
+</header>
+
+{% if contacts %}
+  <ul class="people">
+    {% for c in contacts %}
+      <li>
+        <a href="{{ url_for('contact', contact_id=c.id) }}">
+          <span class="avatar" aria-hidden="true">{{ c.name[:1]|upper }}</span>
+          <span class="person">
+            <strong>{{ c.name }}</strong>
+            <span class="muted">{{ c.title or '' }}{% if c.title and c.company %}, {% endif %}{{ c.company or '' }}</span>
+          </span>
+          <span class="person-meta">
+            {% if c.application_count %}<span>{{ c.application_count }} ansökning{{ 'ar' if c.application_count != 1 else '' }}</span>{% endif %}
+            {% if c.last_contacted_on %}<span class="muted">Senast {{ c.last_contacted_on|relativ }}</span>{% endif %}
+          </span>
+        </a>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <div class="empty-state">
+    <p>Här samlar du rekryterare och chefer du pratat med. Koppla dem till ansökningar, så ser du vem som hör till vad.</p>
+    <a class="button" href="{{ url_for('new_contact') }}">Lägg till din första kontakt</a>
+  </div>
+{% endif %}
+
+{% endblock %}

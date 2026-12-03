@@ -1,0 +1,26 @@
+{# Ett kort på tavlan. Används av board.html. #}
+<li class="card" data-id="{{ a.id }}" data-position="{{ a.position }}"
+    data-search="{{ (a.company ~ ' ' ~ a.role ~ ' ' ~ (a.location or '') ~ ' ' ~ (a.contact or '') ~ ' ' ~ a.tags|join(' '))|lower }}"
+    data-tags="{{ a.tags|join(',') }}" data-mode="{{ a.work_mode or '' }}">
+  <a class="card-link" href="{{ url_for('detail', app_id=a.id) }}" draggable="false">
+    <span class="card-company">{{ a.company }}</span>
+    <span class="card-role">{{ a.role }}</span>
+    {% if a.location or a.work_mode %}
+      <span class="card-place">
+        {%- if a.location %}{{ a.location }}{% endif -%}
+        {%- if a.location and a.work_mode %}, {% endif -%}
+        {%- if a.work_mode %}{{ WORK_MODES[a.work_mode]|lower if a.location else WORK_MODES[a.work_mode] }}{% endif -%}
+      </span>
+    {% endif %}
+    {% if a.tags %}
+      <span class="tags">{% for t in a.tags %}<span class="tag">{{ t }}</span>{% endfor %}</span>
+    {% endif %}
+    {% if a.next_interview_at %}
+      <span class="signal signal-interview">Intervju {{ a.next_interview_at|tid }}</span>
+    {% elif a.follow_up %}
+      <span class="signal signal-wait">Inget svar på {{ a.waiting_days }} dagar</span>
+    {% elif a.deadline_soon %}
+      <span class="signal signal-deadline">Sista dag {{ a.deadline|relativ }}</span>
+    {% endif %}
+  </a>
+</li>

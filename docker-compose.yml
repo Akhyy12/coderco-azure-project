@@ -14,6 +14,7 @@ services:
       db:
         condition: service_healthy           # starta först när databasen är redo
 
+  # Spåret: jobbsöknings-appen
   flask:
     build: ./app
     ports:
@@ -21,10 +22,37 @@ services:
     environment:
       UNLEASH_URL: http://unleash:4242/api
       UNLEASH_API_TOKEN: ${UNLEASH_API_TOKEN}
+      DATABASE_HOST: db
+      DATABASE_NAME: jobtracker              # egen databas, bredvid "unleash"
+      DATABASE_USERNAME: unleash_user
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
+      DATABASE_SSL: "false"
+      SECRET_KEY: ${SECRET_KEY}              # signerar inloggnings-cookien
+      APP_PASSWORD: ${APP_PASSWORD}          # lösenordet du loggar in med
+      COOKIE_SECURE: "false"                 # lokalt körs vi på http
+      PUBLIC_URL: http://localhost:3000      # används i länkarna i påminnelsemejlen
+      SMTP_HOST: mailpit                     # lokalt fångas alla mejl av Mailpit
+      SMTP_PORT: "1025"
+      SMTP_STARTTLS: "false"
+      MAIL_FROM: sparet@localhost
+      MAIL_TO: du@localhost
+      UPLOAD_DIR: /data/uploads              # uppladdade CV:n (i Azure: Blob Storage)
+    volumes:
+      - uploads:/data/uploads
     depends_on:
-      - unleash
+      db:
+        condition: service_healthy
+      unleash:
+        condition: service_started
 
-  # PostgreSQL: databasen där Unleash sparar flaggorna
+  # Mailpit: fångar mejlen lokalt så att inget skickas på riktigt.
+  # Öppna http://localhost:8025 för att se dem.
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025"
+
+  # PostgreSQL: en server, två databaser (unleash + jobtracker)
   db:
     image: postgres:17
     environment:
@@ -33,6 +61,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       - unleash-db-data:/var/lib/postgresql/data   # datan överlever omstarter
+      - ./db/init:/docker-entrypoint-initdb.d:ro   # skapar databasen jobtracker (bara på en ny volym)
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U unleash_user -d unleash"]
       interval: 5s
@@ -40,4 +69,5 @@ services:
 
 volumes:
   unleash-db-data:
+  uploads:
   

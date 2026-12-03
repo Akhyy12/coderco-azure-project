@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Översikt – Spåret{% endblock %}
+{% block content %}
+
+<header class="page-head">
+  <h1>Översikt</h1>
+  <p class="muted">Vecka {{ today.isocalendar().week }}, {{ today|datum(year=True) }}</p>
+</header>
+
+<section class="goal" aria-label="Veckomål">
+  <svg class="goal-ring" viewBox="0 0 120 120" aria-hidden="true">
+    <circle cx="60" cy="60" r="50" class="goal-track"/>
+    <circle cx="60" cy="60" r="50" class="goal-fill" pathLength="100" stroke-dasharray="{{ goal.percent }} 100"/>
+  </svg>
+  <div class="goal-copy">
+    <p class="goal-count num"><strong>{{ goal.done }}</strong> av {{ goal.goal }}</p>
+    <p>
+      {% if goal.left == 0 %}Veckans mål är klart.
+      {% else %}{{ goal.left }} kvar den här veckan{% if goal.days_left %}, {{ goal.days_left }} dag{{ 'ar' if goal.days_left != 1 }} kvar{% else %}, sista dagen{% endif %}.{% endif %}
+    </p>
+  </div>
+  {% if goal.streak %}
+    <p class="goal-streak"><strong class="num">{{ goal.streak }}</strong> vecka{{ 'or' if goal.streak != 1 }} i rad</p>
+  {% endif %}
+  <a class="text-button goal-edit" href="{{ url_for('settings') }}">Ändra mål</a>
+</section>
+
+{# Linjekartan: hur många ansökningar som nått varje station, och hur många som tog sig vidare. #}
+{% set reached = stats.reached if stats else counts %}
+<section class="line-map" aria-label="{{ 'Hur långt ansökningarna har kommit' if stats else 'Ansökningar per station just nu' }}">
+  <ol class="line">
+    {% for s in STATIONS %}
+      <li class="stop stop-{{ s }}">
+        <span class="stop-dot" aria-hidden="true"></span>
+        <span class="stop-count num">{{ reached[s] }}</span>
+        <span class="stop-name">{{ LABELS[s] }}</span>
+        {% if stats and not loop.last %}
+          {% set nxt = STATIONS[loop.index] %}
+          {% if reached[s] %}
+            <span class="stop-rate num" title="Andel som tog sig vidare till {{ LABELS[nxt] }}">{{ (100 * reached[nxt] / reached[s])|round|int }} %</span>
+          {% endif %}
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ol>
+  <p class="line-caption">
+    {% if stats %}Antal ansökningar som nått varje station. Procenten visar hur många som gick vidare till nästa.
+    {% else %}Antal ansökningar som står vid varje station just nu.{% endif %}
+    {% if counts.rejected %}{{ counts.rejected }} har fått nej.{% endif %}
+  </p>
+</section>
+
+{% if stats %}
+  <dl class="figures">
+    <div><dt>Skickade den här veckan</dt><dd class="num">{{ stats.this_week }}</dd></div>
+    <div><dt>Fick svar</dt><dd class="num">{{ stats.answer_rate if stats.answer_rate is not none else '–' }}{% if stats.answer_rate is not none %} %{% endif %}</dd></div>
+    <div><dt>Ledde till intervju</dt><dd class="num">{{ stats.interview_rate if stats.interview_rate is not none else '–' }}{% if stats.interview_rate is not none %} %{% endif %}</dd></div>
+    <div><dt>Dagar till svar, median</dt><dd class="num">{{ stats.median_answer_days|round|int if stats.median_answer_days is not none else '–' }}</dd></div>
+  </dl>
+{% endif %}
+
+<div class="overview-grid">
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Kommande intervjuer</h2>
+      <a class="text-button" href="{{ url_for('interviews') }}">Alla intervjuer</a>
+    </div>
+    {% if interviews %}
+      <ul class="agenda">
+        {% for i in interviews %}
+          <li>
+            <a href="{{ url_for('detail', app_id=i.application_id) }}#intervjuer">
+              <span class="agenda-when"><span class="agenda-rel">{{ i.starts_at|relativ }}</span>{{ i.starts_at|tid }}</span>
+              <span class="agenda-what"><strong>{{ i.company }}</strong>{{ INTERVIEW_KINDS[i.kind] }}{% if i.with_whom %} med {{ i.with_whom }}{% endif %}</span>
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">Inga intervjuer de närmaste två veckorna. Bokar du in en på en ansökan dyker den upp här.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Att ta tag i</h2></div>
+    {% if follow_ups or deadlines %}
+      <ul class="todo">
+        {% for a in deadlines %}
+          <li><a href="{{ url_for('detail', app_id=a.id) }}">
+            <span class="todo-what"><strong>{{ a.company }}</strong>{{ a.role }}</span>
+            <span class="signal signal-deadline">Sista dag {{ a.deadline|relativ }}</span>
+          </a></li>
+        {% endfor %}
+        {% for a in follow_ups %}
+          <li><a href="{{ url_for('detail', app_id=a.id) }}">
+            <span class="todo-what"><strong>{{ a.company }}</strong>{{ a.role }}</span>
+            <span class="signal signal-wait">Följ upp, {{ a.waiting_days }} dagar utan svar</span>
+          </a></li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">Inget som brådskar. Ansökningar som väntat på svar en vecka och sista ansökningsdagar som närmar sig hamnar här.</p>
+    {% endif %}
+  </section>
+</div>
+
+{% if stats %}
+  <section class="panel">
+    <div class="panel-head"><h2>Skickade ansökningar per vecka</h2></div>
+    <svg class="week-chart" viewBox="0 0 640 170" role="img"
+         aria-label="Antal skickade ansökningar per vecka de senaste åtta veckorna">
+      {% for w in stats.per_week %}
+        {% set h = (w.n / stats.week_max * 110) if w.n else 0 %}
+        {% set x = loop.index0 * 80 + 16 %}
+        <rect class="bar{% if loop.last %} bar-now{% endif %}" x="{{ x }}" y="{{ 130 - h }}" width="48" height="{{ h }}" rx="3"></rect>
+        {% if w.n %}<text class="bar-value" x="{{ x + 24 }}" y="{{ 122 - h }}">{{ w.n }}</text>{% endif %}
+        <text class="bar-label" x="{{ x + 24 }}" y="156">{{ 'Nu' if loop.last else 'v ' ~ w.week }}</text>
+      {% endfor %}
+      <line class="baseline" x1="0" x2="640" y1="130" y2="130"></line>
+    </svg>
+  </section>
+{% endif %}
+
+{% endblock %}

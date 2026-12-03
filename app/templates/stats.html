@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Statistik – Spåret{% endblock %}
+{% block content %}
+
+<h1>Statistik</h1>
+
+{% if s.applied == 0 %}
+  <p class="empty">När du har flyttat en ansökan till Sökt börjar siffrorna fyllas på här.</p>
+{% else %}
+  <dl class="figures">
+    <div><dt>Skickade ansökningar</dt><dd class="num">{{ s.applied }}</dd></div>
+    <div><dt>Ledde till intervju</dt><dd class="num">{{ s.interview_rate }} %</dd></div>
+    <div><dt>Fick något svar</dt><dd class="num">{{ s.answer_rate }} %</dd></div>
+    <div><dt>Dagar till svar, median</dt>
+      <dd class="num">{{ s.median_answer_days|round|int if s.median_answer_days is not none else '–' }}</dd></div>
+  </dl>
+
+  <section class="weeks">
+    <h2>Skickade per vecka</h2>
+    <svg class="week-chart" viewBox="0 0 640 180" role="img"
+         aria-label="Antal skickade ansökningar per vecka de senaste åtta veckorna">
+      {% for w in s.per_week %}
+        {% set h = (w.n / s.week_max * 120) if w.n else 0 %}
+        {% set x = loop.index0 * 80 + 16 %}
+        <rect class="bar{% if loop.last %} bar-now{% endif %}" x="{{ x }}" y="{{ 140 - h }}" width="48" height="{{ h }}" rx="2"></rect>
+        <line class="baseline" x1="{{ x - 16 }}" x2="{{ x + 64 }}" y1="140" y2="140"></line>
+        {% if w.n %}<text class="bar-value" x="{{ x + 24 }}" y="{{ 132 - h }}">{{ w.n }}</text>{% endif %}
+        <text class="bar-label" x="{{ x + 24 }}" y="164">v {{ w.week }}</text>
+      {% endfor %}
+    </svg>
+  </section>
+{% endif %}
+
+<section class="station-table">
+  <h2>Just nu på linjen</h2>
+  <table>
+    <tbody>
+      {% for st in STATIONS + ['rejected'] %}
+        <tr><th scope="row"><span class="badge badge-{{ st }}">{{ LABELS[st] }}</span></th><td class="num">{{ counts[st] }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% endblock %}
