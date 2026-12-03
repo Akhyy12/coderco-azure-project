@@ -148,3 +148,11 @@
 - Lärdom: "Re-run" använder workflow-filen från den gamla commiten
 
 ![CI/CD pipeline](images/12-cicd-pipeline.png)
+
+
+- Verifierat: availability test 100 % (18/18 lyckade) från 3 platser
+- Problem: action group skickade inga mejl, e-postverifiering stod på "Väntar"
+- Lösning: bekräftade mejladressen via verifieringsmejlet från Azure
+- Testlarm (Metric alert, statisk) kom fram som mejl ✅
+
+![Availability test](images/13-availability-test.png)
