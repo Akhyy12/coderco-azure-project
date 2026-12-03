@@ -46,15 +46,18 @@ jobs:
     name: Build, scan, push, deploy (${{ matrix.name }})
     needs: test
     runs-on: ubuntu-latest
-    strategy:
+    strategy: 
+      fail-fast: false
       matrix:
         include:
           - name: flask
             context: app
             containerapp: ca-flask
+            trivyignore: ""
           - name: unleash
             context: unleash
             containerapp: ca-unleash
+            trivyignore: unleash/.trivyignore
 
     env:
       IMAGE: acrunleashdev.azurecr.io/${{ matrix.name }}:${{ github.sha }}
@@ -82,6 +85,7 @@ jobs:
           severity: CRITICAL
           ignore-unfixed: true
           exit-code: "1"
+          trivyignores: ${{ matrix.trivyignore }}
 
       - name: Push image
         run: docker push $IMAGE
@@ -93,4 +97,3 @@ jobs:
             --name ${{ matrix.containerapp }} \
             --resource-group $RESOURCE_GROUP \
             --image $IMAGE
-            
