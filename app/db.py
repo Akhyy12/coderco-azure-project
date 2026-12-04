@@ -4,6 +4,8 @@ Tabeller (se migrations/):
   applications  – en rad per ansökan (ett kort på tavlan)
   events        – tidslinjen: skapad, statusbyten, anteckningar, intervjuer
   interviews    – inbokade intervjuer
+
+Varje ansökan tillhör en arbetsyta: 'owner' (din data) eller 'demo-…' (en demo-besökare).
 """
 import os
 import time
@@ -17,18 +19,18 @@ from psycopg.rows import dict_row
 STATIONS = ["saved", "applied", "interview", "offer"]
 STATUSES = STATIONS + ["rejected"]
 LABELS = {
-    "saved": "Sparad",
-    "applied": "Sökt",
-    "interview": "Intervju",
-    "offer": "Erbjudande",
-    "rejected": "Nej",
+    "saved": "Saved",
+    "applied": "Applied",
+    "interview": "Interview",
+    "offer": "Offer",
+    "rejected": "Rejected",
 }
-WORK_MODES = {"onsite": "På plats", "hybrid": "Hybrid", "remote": "Distans"}
+WORK_MODES = {"onsite": "On-site", "hybrid": "Hybrid", "remote": "Remote"}
 INTERVIEW_KINDS = {
-    "phone": "Telefon",
+    "phone": "Phone",
     "video": "Video",
-    "onsite": "På plats",
-    "technical": "Tekniskt test",
+    "onsite": "On-site",
+    "technical": "Technical test",
     "case": "Case",
 }
 
@@ -94,7 +96,7 @@ def migrate(log=print):
             for path in sorted(MIGRATIONS_DIR.glob("*.sql")):
                 if path.stem in done:
                     continue
-                log(f"Kör migration {path.name}")
+                log(f"Running migration {path.name}")
                 with conn.transaction():
                     conn.execute(path.read_text(encoding="utf-8"))
                     conn.execute("INSERT INTO schema_migrations (version) VALUES (%s)", [path.stem])
@@ -158,16 +160,16 @@ def _bottom_of(conn, status):
     return row["pos"]
 
 
-def create_application(data, status, platsbanken_id=None):
+def create_application(data, status):
     conn = get_conn()
     with conn.transaction():
         row = conn.execute(
-            f"""INSERT INTO applications ({", ".join(FIELDS)}, status, platsbanken_id, position, workspace)
-                VALUES ({", ".join(["%s"] * len(FIELDS))}, %s, %s, %s, %s) RETURNING id""",
-            [data[f] for f in FIELDS] + [status, platsbanken_id, _bottom_of(conn, status), ws()],
+            f"""INSERT INTO applications ({", ".join(FIELDS)}, status, position, workspace)
+                VALUES ({", ".join(["%s"] * len(FIELDS))}, %s, %s, %s) RETURNING id""",
+            [data[f] for f in FIELDS] + [status, _bottom_of(conn, status), ws()],
         ).fetchone()
         app_id = row["id"]
-        add_event(app_id, "imported" if platsbanken_id else "created", conn=conn)
+        add_event(app_id, "created", conn=conn)
         add_event(app_id, "status", status=status, conn=conn)
     return app_id
 
@@ -293,190 +295,12 @@ def delete_interview(interview_id):
     get_conn().execute("DELETE FROM interviews WHERE id = %s", [interview_id])
 
 
-# ---------- Påminnelser (körs av reminders.py, utanför Flask) ----------
-
-def interviews_to_remind(conn):
-    return conn.execute(
-        INTERVIEW_SQL + """
-         WHERE a.workspace = 'owner'
-           AND i.reminded_at IS NULL
-           AND i.starts_at > now()
-           AND i.starts_at < now() + interval '26 hours'
-         ORDER BY i.starts_at"""
-    ).fetchall()
-
-
-def follow_ups_to_remind(conn, days):
-    return conn.execute(
-        """SELECT a.id, a.company, a.role, max(e.created_at) AS last_activity_at
-             FROM applications a
-             JOIN events e ON e.application_id = a.id AND e.kind <> 'reminder'
-            WHERE a.workspace = 'owner'
-              AND a.status = 'applied'
-              AND (a.followed_up_at IS NULL OR a.followed_up_at < now() - make_interval(days => %s))
-            GROUP BY a.id
-           HAVING max(e.created_at) < now() - make_interval(days => %s)
-            ORDER BY last_activity_at""",
-        [days, days],
-    ).fetchall()
-
-
-def mark_interview_reminded(conn, interview_id):
-    conn.execute("UPDATE interviews SET reminded_at = now() WHERE id = %s", [interview_id])
-
-
-def mark_followed_up(conn, app_id):
-    conn.execute("UPDATE applications SET followed_up_at = now() WHERE id = %s", [app_id])
-    add_event(app_id, "reminder", body="Påminnelse om uppföljning skickad", conn=conn)
-
-
-# ---------- Kontakter ----------
-
-CONTACT_FIELDS = ["name", "company", "title", "email", "phone", "linkedin", "notes", "last_contacted_on"]
-
-
-def list_contacts():
-    return get_conn().execute(
-        """SELECT c.*, count(ac.application_id) AS application_count
-             FROM contacts c LEFT JOIN application_contacts ac ON ac.contact_id = c.id
-            WHERE c.workspace = %s
-            GROUP BY c.id
-            ORDER BY c.last_contacted_on DESC NULLS LAST, c.name""",
-        [ws()],
-    ).fetchall()
-
-
-def get_contact(contact_id):
-    return get_conn().execute(
-        "SELECT * FROM contacts WHERE id = %s AND workspace = %s", [contact_id, ws()]
-    ).fetchone()
-
-
-def create_contact(data):
-    row = get_conn().execute(
-        f"""INSERT INTO contacts ({", ".join(CONTACT_FIELDS)}, workspace)
-            VALUES ({", ".join(["%s"] * len(CONTACT_FIELDS))}, %s) RETURNING id""",
-        [data[f] for f in CONTACT_FIELDS] + [ws()],
-    ).fetchone()
-    return row["id"]
-
-
-def update_contact(contact_id, data):
-    sets = ", ".join(f"{f} = %s" for f in CONTACT_FIELDS)
-    get_conn().execute(
-        f"UPDATE contacts SET {sets} WHERE id = %s AND workspace = %s",
-        [data[f] for f in CONTACT_FIELDS] + [contact_id, ws()],
-    )
-
-
-def delete_contact(contact_id):
-    get_conn().execute("DELETE FROM contacts WHERE id = %s AND workspace = %s", [contact_id, ws()])
-
-
-def contacts_for(app_id):
-    return get_conn().execute(
-        """SELECT c.* FROM contacts c
-             JOIN application_contacts ac ON ac.contact_id = c.id
-            WHERE ac.application_id = %s ORDER BY c.name""",
-        [app_id],
-    ).fetchall()
-
-
-def applications_for_contact(contact_id):
-    return get_conn().execute(
-        """SELECT a.id, a.company, a.role, a.status FROM applications a
-             JOIN application_contacts ac ON ac.application_id = a.id
-            WHERE ac.contact_id = %s ORDER BY a.updated_at DESC""",
-        [contact_id],
-    ).fetchall()
-
-
-def link_contact(app_id, contact_id):
-    """Båda id:na måste redan vara kontrollerade mot arbetsytan."""
-    conn = get_conn()
-    with conn.transaction():
-        conn.execute(
-            "INSERT INTO application_contacts (application_id, contact_id) VALUES (%s, %s)"
-            " ON CONFLICT DO NOTHING",
-            [app_id, contact_id],
-        )
-        conn.execute(
-            "UPDATE contacts SET last_contacted_on = coalesce(last_contacted_on, current_date) WHERE id = %s",
-            [contact_id],
-        )
-
-
-def unlink_contact(app_id, contact_id):
-    get_conn().execute(
-        "DELETE FROM application_contacts WHERE application_id = %s AND contact_id = %s",
-        [app_id, contact_id],
-    )
-
-
-# ---------- Dokument ----------
-
-def documents_for(app_id):
-    return get_conn().execute(
-        "SELECT * FROM documents WHERE application_id = %s ORDER BY uploaded_at DESC", [app_id]
-    ).fetchall()
-
-
-def get_document(document_id):
-    return get_conn().execute(
-        """SELECT d.* FROM documents d JOIN applications a ON a.id = d.application_id
-            WHERE d.id = %s AND a.workspace = %s""",
-        [document_id, ws()],
-    ).fetchone()
-
-
-def add_document(app_id, kind, filename, blob_name, content_type, size_bytes):
-    conn = get_conn()
-    with conn.transaction():
-        conn.execute(
-            """INSERT INTO documents (application_id, kind, filename, blob_name, content_type, size_bytes)
-               VALUES (%s, %s, %s, %s, %s, %s)""",
-            [app_id, kind, filename, blob_name, content_type, size_bytes],
-        )
-        add_event(app_id, "document", body=filename, conn=conn)
-
-
-def delete_document(document_id):
-    get_conn().execute("DELETE FROM documents WHERE id = %s", [document_id])
-
-
-def blob_names_for_application(app_id):
-    rows = get_conn().execute("SELECT blob_name FROM documents WHERE application_id = %s", [app_id]).fetchall()
-    return [r["blob_name"] for r in rows]
-
-
-# ---------- Sök (Ctrl+K) ----------
-
-def search_index():
-    """Allt kommandomenyn kan hoppa till, i en enda lätt fråga."""
-    apps = get_conn().execute(
-        "SELECT id, company, role, status FROM applications WHERE workspace = %s ORDER BY updated_at DESC",
-        [ws()],
-    ).fetchall()
-    contacts = get_conn().execute(
-        "SELECT id, name, company FROM contacts WHERE workspace = %s ORDER BY name", [ws()]
-    ).fetchall()
-    return apps, contacts
-
-
 # ---------- Demo och drift ----------
 
 def delete_old_demos(conn, hours=24):
-    """Tar bort demo-sandlådor äldre än ett dygn. Kontakter och allt som hör till försvinner med dem."""
+    """Tar bort demo-sandlådor äldre än ett dygn. Intervjuer och tidslinje försvinner med dem."""
     conn.execute(
         "DELETE FROM applications WHERE workspace LIKE 'demo-%%' AND created_at < now() - make_interval(hours => %s)",
-        [hours],
-    )
-    conn.execute(
-        "DELETE FROM contacts WHERE workspace LIKE 'demo-%%' AND created_at < now() - make_interval(hours => %s)",
-        [hours],
-    )
-    conn.execute(
-        "DELETE FROM settings WHERE workspace LIKE 'demo-%%' AND updated_at < now() - make_interval(hours => %s)",
         [hours],
     )
 
@@ -496,41 +320,3 @@ def status_info():
         "SELECT version, applied_at FROM schema_migrations ORDER BY version"
     ).fetchall()
     return {"latency_ms": latency_ms, **row, "migrations": migrations}
-
-
-# ---------- Inställningar ----------
-
-def get_settings():
-    """Inställningarna för arbetsytan. Skapas med standardvärden första gången."""
-    conn = get_conn()
-    conn.execute("INSERT INTO settings (workspace) VALUES (%s) ON CONFLICT DO NOTHING", [ws()])
-    return conn.execute("SELECT * FROM settings WHERE workspace = %s", [ws()]).fetchone()
-
-
-def set_weekly_goal(goal):
-    get_settings()
-    get_conn().execute(
-        "UPDATE settings SET weekly_goal = %s, updated_at = now() WHERE workspace = %s", [goal, ws()]
-    )
-
-
-def set_calendar_token(token):
-    get_settings()
-    get_conn().execute(
-        "UPDATE settings SET calendar_token = %s, updated_at = now() WHERE workspace = %s", [token, ws()]
-    )
-
-
-def workspace_for_calendar(token):
-    row = get_conn().execute(
-        "SELECT workspace FROM settings WHERE calendar_token = %s", [token]
-    ).fetchone()
-    return row["workspace"] if row else None
-
-
-def calendar_interviews(workspace):
-    return get_conn().execute(
-        INTERVIEW_SQL + " WHERE a.workspace = %s AND i.starts_at > now() - interval '60 days'"
-        " ORDER BY i.starts_at",
-        [workspace],
-    ).fetchall()

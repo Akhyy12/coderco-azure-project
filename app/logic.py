@@ -50,7 +50,7 @@ def _parse_date(value, field, errors):
     try:
         return date.fromisoformat(value)
     except ValueError:
-        errors[field] = "Datumet måste se ut som 2026-12-03."
+        errors[field] = "The date must look like 2026-12-03."
         return None
 
 
@@ -60,18 +60,18 @@ def clean_form(form):
     errors = {}
 
     if not data["company"]:
-        errors["company"] = "Skriv vilket företag det gäller."
+        errors["company"] = "Enter the company."
     if not data["role"]:
-        errors["role"] = "Skriv vilken roll du söker."
+        errors["role"] = "Enter the role you are applying for."
 
     for field, limit in MAX_LENGTH.items():
         if len(data[field]) > limit:
-            errors[field] = f"Max {limit} tecken."
+            errors[field] = f"Max {limit} characters."
 
     if data["link"]:
         parsed = urlparse(data["link"])
         if parsed.scheme not in ("http", "https") or not parsed.netloc:
-            errors["link"] = "Länken måste börja med https:// eller http://"
+            errors["link"] = "The link must start with https:// or http://"
 
     if data["work_mode"] not in WORK_MODES:
         data["work_mode"] = None
@@ -94,10 +94,10 @@ def clean_interview(form):
         local = datetime.fromisoformat(f"{day}T{time}")
         starts_at = local.replace(tzinfo=STOCKHOLM)
     except ValueError:
-        errors["when"] = "Välj både datum och tid."
+        errors["when"] = "Choose both a date and a time."
     kind = form.get("kind")
     if kind not in INTERVIEW_KINDS:
-        errors["kind"] = "Välj typ av intervju."
+        errors["kind"] = "Choose an interview type."
     data = {
         "starts_at": starts_at,
         "kind": kind,
@@ -105,31 +105,6 @@ def clean_interview(form):
         "location": (form.get("location") or "").strip()[:300] or None,
         "prep": (form.get("prep") or "").strip()[:4000] or None,
     }
-    return data, errors
-
-
-def clean_contact(form):
-    from db import CONTACT_FIELDS
-
-    data = {f: (form.get(f) or "").strip() for f in CONTACT_FIELDS}
-    errors = {}
-    if not data["name"]:
-        errors["name"] = "Skriv namnet."
-    for field in ("name", "company", "title", "email", "phone"):
-        if len(data[field]) > 120:
-            errors[field] = "Max 120 tecken."
-    if data["email"] and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", data["email"]):
-        errors["email"] = "Det ser inte ut som en e-postadress."
-    if data["linkedin"]:
-        parsed = urlparse(data["linkedin"])
-        if parsed.scheme not in ("http", "https") or not parsed.netloc:
-            errors["linkedin"] = "Länken måste börja med https://"
-    if len(data["notes"]) > 4000:
-        errors["notes"] = "Max 4000 tecken."
-    data["last_contacted_on"] = _parse_date(data["last_contacted_on"], "last_contacted_on", errors)
-    for field in CONTACT_FIELDS:
-        if data[field] == "":
-            data[field] = None
     return data, errors
 
 
@@ -263,8 +238,8 @@ def _cell(value):
 def to_csv(applications):
     out = io.StringIO()
     writer = csv.writer(out)
-    writer.writerow(["Företag", "Roll", "Status", "Ort", "Arbetssätt", "Lön",
-                     "Sökt", "Sista dag", "Kontakt", "Taggar", "Länk", "Anteckningar"])
+    writer.writerow(["Company", "Role", "Status", "Location", "Work mode", "Salary",
+                     "Applied", "Deadline", "Contact", "Tags", "Link", "Notes"])
     for a in applications:
         writer.writerow([
             _cell(a["company"]),
@@ -304,7 +279,7 @@ def _event_lines(interview, host):
         "BEGIN:VALARM",
         "TRIGGER:-PT1H",
         "ACTION:DISPLAY",
-        "DESCRIPTION:Intervju om en timme",
+        "DESCRIPTION:Interview in one hour",
         "END:VALARM",
         "END:VEVENT",
     ]
@@ -312,51 +287,10 @@ def _event_lines(interview, host):
 
 def to_ics(interview, host):
     """En kalenderfil (.ics) för en intervju. Öppnas i Outlook, Google eller Apple Kalender."""
-    return to_calendar([interview], host, name=None)
-
-
-def to_calendar(interviews, host, name="Spåret – intervjuer"):
-    """Ett helt kalenderflöde. Kalenderappen hämtar det på nytt med jämna mellanrum."""
-    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Sparet//SV", "CALSCALE:GREGORIAN"]
-    if name:
-        lines += [f"X-WR-CALNAME:{_ics_text(name)}", "REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H"]
-    for interview in interviews:
-        lines += _event_lines(interview, host)
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Sparet//SV"]
+    lines += _event_lines(interview, host)
     lines.append("END:VCALENDAR")
     return "\r\n".join(lines) + "\r\n"
-
-
-# ---------- Veckomål ----------
-
-def weekly_goal(status_events, goal, today=None):
-    """Hur många ansökningar som skickats i veckan, och hur många veckor i rad målet nåtts."""
-    today = today or date.today()
-    sent = {}
-    for row in status_events:
-        sent.setdefault(row["application_id"], {}).setdefault(row["status"], row["changed_at"])
-    per_week = {}
-    for first in sent.values():
-        moment = first.get("applied") or first.get("interview") or first.get("offer")
-        if moment:
-            d = moment.astimezone(STOCKHOLM).date()
-            monday = d - timedelta(days=d.weekday())
-            per_week[monday] = per_week.get(monday, 0) + 1
-
-    this_monday = today - timedelta(days=today.weekday())
-    done = per_week.get(this_monday, 0)
-    streak = 1 if done >= goal else 0
-    week = this_monday - timedelta(weeks=1)
-    while per_week.get(week, 0) >= goal:
-        streak += 1
-        week -= timedelta(weeks=1)
-    return {
-        "goal": goal,
-        "done": done,
-        "left": max(0, goal - done),
-        "percent": min(100, round(100 * done / goal)),
-        "streak": streak,
-        "days_left": 6 - today.weekday(),
-    }
 
 
 assert set(NEXT_MOVES) == set(STATUSES)

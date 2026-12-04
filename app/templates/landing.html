@@ -1,5 +1,5 @@
 {% extends "public_base.html" %}
-{% block title %}Spåret – jobbsökningen, station för station{% endblock %}
+{% block title %}Spåret – your job search, station by station{% endblock %}
 {% block content %}
 
 {# ================= Startsektion med levande tavla ================= #}
@@ -8,35 +8,35 @@
     <div class="hero-copy">
       <a class="hero-pill" href="{{ url_for('status') }}" data-live-status>
         <span class="status-dot" aria-hidden="true"></span>
-        <span data-live-text>Live på Azure</span>
+        <span data-live-text>Live on Azure</span>
       </a>
       <h1 class="hero-title">
-        <span class="line-in">Varje jobbansökan</span>
-        <span class="line-in">på sin egen linje.</span>
+        <span class="line-in">Every job application</span>
+        <span class="line-in">on its own line.</span>
       </h1>
-      <p class="hero-lead">Spåret är en tavla för jobbsökningen. Dra ansökningar från sparad annons till erbjudande, boka intervjuer och se direkt vad som behöver följas upp.</p>
+      <p class="hero-lead">Spåret is a board for your job search. Drag applications from saved listing to offer, schedule interviews and see at a glance what needs a follow-up.</p>
       <div class="hero-cta">
         <form method="post" action="{{ url_for('demo_start') }}">
           <input type="hidden" name="csrf" value="{{ csrf_token }}">
-          <button class="button button-large button-signal" type="submit">Prova demot</button>
+          <button class="button button-large button-signal" type="submit">Try the demo</button>
         </form>
-        <a class="button button-large button-ghost" href="https://github.com/Akhyy12/coderco-azure-project" rel="noopener">Se koden på GitHub</a>
+        <a class="button button-large button-ghost" href="https://github.com/Akhyy12/coderco-azure-project" rel="noopener">View the code on GitHub</a>
       </div>
-      <p class="hero-note">Ingen registrering. Demot får egen exempeldata som raderas efter ett dygn.</p>
+      <p class="hero-note">No sign-up. The demo gets its own sample data, deleted after 24 hours.</p>
     </div>
   </div>
 
   {# En riktig miniatyr av tavlan, byggd i HTML. site.js flyttar korten själv. #}
   <div class="site-wrap">
-    <div class="window hero-window" data-live-board aria-label="Animerad förhandsvisning av tavlan" role="img">
+    <div class="window hero-window" data-live-board aria-label="Animated preview of the board" role="img">
       <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span><em>tm.omertiftikci.com/tavla</em></div>
       <div class="mini-board" aria-hidden="true">
         {% set mini = [
-          ('saved', 'Sparad', [('Nordlink Energi', 'Cloud Engineer', 'deadline', 'Sista dag om 5 dagar'), ('Kvarnby Logistik', 'DevOps Engineer', '', '')]),
-          ('applied', 'Sökt', [('Fjällsjö Bank', 'Platform Engineer', 'wait', 'Inget svar på 9 dagar'), ('Sundsvik Spel', 'Site Reliability Engineer', '', ''), ('Ekholm & Co', 'Drifttekniker', '', '')]),
-          ('interview', 'Intervju', [('Läntrafiken Data', 'DevOps Engineer', 'interview', 'Intervju tor 10:00')]),
-          ('offer', 'Erbjudande', [('Tallgren Medtech', 'Infrastructure Engineer', '', '')]),
-          ('rejected', 'Nej', [('Brofors Telecom', 'Cloud Operations', '', '')]),
+          ('saved', 'Saved', [('Nordlink Energi', 'Cloud Engineer', 'deadline', 'Deadline in 5 days'), ('Kvarnby Logistik', 'DevOps Engineer', '', '')]),
+          ('applied', 'Applied', [('Fjällsjö Bank', 'Platform Engineer', 'wait', 'No reply for 9 days'), ('Sundsvik Spel', 'Site Reliability Engineer', '', ''), ('Ekholm & Co', 'Operations Technician', '', '')]),
+          ('interview', 'Interview', [('Läntrafiken Data', 'DevOps Engineer', 'interview', 'Interview Thu 10:00')]),
+          ('offer', 'Offer', [('Tallgren Medtech', 'Infrastructure Engineer', '', '')]),
+          ('rejected', 'Rejected', [('Brofors Telecom', 'Cloud Operations', '', '')]),
         ] %}
         {% for status, label, cards in mini %}
           <div class="mini-col mini-{{ status }}" data-col="{{ status }}">
@@ -58,43 +58,33 @@
   </div>
 </section>
 
-{# ================= Siffror som räknas upp ================= #}
-<section class="numbers">
-  <div class="site-wrap numbers-inner">
-    <div data-reveal><strong class="num" data-count-to="5">5</strong><span>stationer från sparad annons till erbjudande</span></div>
-    <div data-reveal><strong class="num" data-count-to="7">7</strong><span>funktioner som slås av och på med feature flags</span></div>
-    <div data-reveal><strong class="num" data-count-to="44">44</strong><span>automatiska tester körs vid varje push</span></div>
-    <div data-reveal><strong class="num">0</strong><span>lösenord i koden, allt går via Key Vault</span></div>
-  </div>
-</section>
-
 {# ================= Sticky scroll: en ansökan byggs upp ================= #}
-<section class="story" id="funktioner">
+<section class="story" id="features">
   <div class="site-wrap">
-    <h2 class="section-title" data-reveal>Hela resan för varje ansökan</h2>
-    <p class="section-lead" data-reveal>Scrolla, så följer du en ansökan från annons till erbjudande.</p>
+    <h2 class="section-title" data-reveal>The whole journey of every application</h2>
+    <p class="section-lead" data-reveal>Scroll to follow one application from listing to offer.</p>
 
     <div class="story-grid" data-story>
       <div class="story-steps">
         <article class="story-step" data-step="1">
           <span class="step-no">Station 1</span>
-          <h3>Var står den?</h3>
-          <p>Varje ansökan ligger på en linje. Du ser direkt om den är sparad, skickad, på intervju eller klar.</p>
+          <h3>Where does it stand?</h3>
+          <p>Every application sits on a line. You see right away whether it is saved, sent, at interview stage or done.</p>
         </article>
         <article class="story-step" data-step="2">
           <span class="step-no">Station 2</span>
-          <h3>Vem har du pratat med?</h3>
-          <p>Koppla rekryterare och chefer till ansökan. Nästa gång de ringer vet du vem det är och vad ni sa.</p>
+          <h3>What has happened so far?</h3>
+          <p>Write a line when the recruiter calls or you send an email. Next time you know exactly where you left off.</p>
         </article>
         <article class="story-step" data-step="3">
           <span class="step-no">Station 3</span>
-          <h3>När är intervjun?</h3>
-          <p>Boka in den med tid, plats och förberedelser. Den hamnar i din kalender, och du får ett mejl dagen innan.</p>
+          <h3>When is the interview?</h3>
+          <p>Schedule it with time, place and preparation notes, and add it to your calendar in one click.</p>
         </article>
         <article class="story-step" data-step="4">
           <span class="step-no">Station 4</span>
-          <h3>Vad hände sen?</h3>
-          <p>Allt som händer sparas i en tidslinje. När erbjudandet kommer har du hela historien framför dig.</p>
+          <h3>What happened next?</h3>
+          <p>Everything is saved in a timeline. When the offer arrives, the whole story is right in front of you.</p>
         </article>
       </div>
 
@@ -104,7 +94,7 @@
           <div class="stage-body">
             <div class="stage-head">
               <div><b>Läntrafiken Data</b><span>DevOps Engineer, Solna</span></div>
-              <em class="stage-badge" data-stage-badge>Sökt</em>
+              <em class="stage-badge" data-stage-badge>Applied</em>
             </div>
 
             <div class="stage-line">
@@ -112,27 +102,27 @@
               <span class="sl-stop sl-0"></span><span class="sl-stop sl-1"></span>
               <span class="sl-stop sl-2"></span><span class="sl-stop sl-3"></span>
               <span class="sl-train" data-stage-train></span>
-              <div class="sl-labels"><span>Sparad</span><span>Sökt</span><span>Intervju</span><span>Erbjudande</span></div>
+              <div class="sl-labels"><span>Saved</span><span>Applied</span><span>Interview</span><span>Offer</span></div>
             </div>
 
             <div class="stage-row">
               <div class="stage-card stage-contact" data-show="2">
-                <span class="avatar">M</span>
-                <div><b>Maria Ek</b><span>Rekryterare</span></div>
+                <span class="avatar">✎</span>
+                <div><b>Note</b><span>Maria called, wants to book a meeting</span></div>
               </div>
               <div class="stage-card stage-interview" data-show="3">
-                <b>Tor 11 dec, 10:00</b>
-                <span>Tekniskt test på Teams</span>
-                <span class="prep">Förberedelse: gå igenom min CI/CD-pipeline</span>
+                <b>Thu Dec 11, 10:00</b>
+                <span>Technical test on Teams</span>
+                <span class="prep">Prep: walk through my CI/CD pipeline</span>
               </div>
             </div>
 
             <ol class="stage-timeline">
-              <li data-show="4"><i class="t-green"></i>Erbjudande mottaget<time>idag</time></li>
-              <li data-show="4"><i class="t-note"></i>Bra intervju, de vill gå vidare<time>2 dagar sedan</time></li>
-              <li data-show="3"><i class="t-yellow"></i>Intervju inbokad<time>5 dagar sedan</time></li>
-              <li data-show="2"><i class="t-note"></i>Maria ringde, vill boka ett möte<time>6 dagar sedan</time></li>
-              <li data-show="1"><i class="t-blue"></i>Ansökan skickad<time>12 dagar sedan</time></li>
+              <li data-show="4"><i class="t-green"></i>Offer received<time>today</time></li>
+              <li data-show="4"><i class="t-note"></i>Great interview, they want to move on<time>2 days ago</time></li>
+              <li data-show="3"><i class="t-yellow"></i>Interview scheduled<time>5 days ago</time></li>
+              <li data-show="2"><i class="t-note"></i>Sent a link to my GitHub project<time>6 days ago</time></li>
+              <li data-show="1"><i class="t-blue"></i>Application sent<time>12 days ago</time></li>
             </ol>
           </div>
         </div>
@@ -145,22 +135,22 @@
 <section class="showcase">
   <div class="site-wrap showcase-inner">
     <div class="showcase-copy" data-reveal>
-      <h2 class="section-title">Se hur det faktiskt går</h2>
-      <p class="section-lead">Översikten visar hur många som tagit sig till varje station, hur stor andel som går vidare och hur nära du är veckans mål.</p>
+      <h2 class="section-title">See how it is really going</h2>
+      <p class="section-lead">The overview shows how many applications reached each station, upcoming interviews and what has waited too long for a reply.</p>
       <ul class="checks">
-        <li>Veckomål och hur många veckor i rad du klarat det</li>
-        <li>Svarsfrekvens och tid till svar</li>
-        <li>Allt som behöver följas upp, på ett ställe</li>
+        <li>The share that moves on to the next station</li>
+        <li>Reply rate and time to reply</li>
+        <li>Everything that needs a follow-up, in one place</li>
       </ul>
     </div>
     <div class="showcase-art">
       <figure class="window art-main" data-parallax="0.06">
-        <img src="{{ url_for('static', filename='img/oversikt.webp') }}" width="1120" height="1280" loading="lazy"
-             alt="Översikten med linjekarta, nyckeltal och kommande intervjuer">
+        <img src="{{ url_for('static', filename='img/overview.webp') }}" width="1120" height="1208" loading="lazy"
+             alt="The overview with line map, key figures and upcoming interviews">
       </figure>
       <figure class="window art-float" data-parallax="-0.12">
-        <img src="{{ url_for('static', filename='img/ctrl-k.webp') }}" width="576" height="255" loading="lazy"
-             alt="Kommandomenyn som öppnas med Ctrl+K">
+        <img src="{{ url_for('static', filename='img/application.webp') }}" width="1120" height="1180" loading="lazy"
+             alt="An application with its line, interviews and timeline">
       </figure>
     </div>
   </div>
@@ -169,56 +159,56 @@
 <section class="extras">
   <div class="site-wrap">
     <ul class="extra-grid">
-      <li data-reveal><span class="extra-icon">↧</span><h3>Hämta från Platsbanken</h3><p>Klistra in en annonslänk, så fylls företag, roll, ort och sista dag i via Arbetsförmedlingens öppna API.</p></li>
-      <li data-reveal><span class="extra-icon">◷</span><h3>Intervjuer i kalendern</h3><p>Prenumerera på dina intervjuer i Outlook, Google eller iPhone. Ändringar följer med automatiskt.</p></li>
-      <li data-reveal><span class="extra-icon">✉</span><h3>Påminnelser via mejl</h3><p>Dagen före en intervju, och när en ansökan väntat en vecka utan svar.</p></li>
-      <li data-reveal><span class="extra-icon">◎</span><h3>Veckomål</h3><p>Bestäm hur många ansökningar du vill skicka i veckan och håll streaken vid liv.</p></li>
-      <li data-reveal><span class="extra-icon">⌘</span><h3>Ctrl + K</h3><p>Hoppa till vilken ansökan eller kontakt som helst utan att röra musen.</p></li>
-      <li data-reveal><span class="extra-icon">▢</span><h3>Som en app på mobilen</h3><p>Lägg till Spåret på hemskärmen, så öppnas det i helskärm med egen ikon.</p></li>
+      <li data-reveal><span class="extra-icon">⇄</span><h3>Drag and drop</h3><p>Move applications between columns with the mouse, or with your finger on mobile.</p></li>
+      <li data-reveal><span class="extra-icon">◷</span><h3>Interviews in your calendar</h3><p>Schedule the interview with preparation notes and add it to Outlook, Google or iPhone.</p></li>
+      <li data-reveal><span class="extra-icon">≡</span><h3>Timeline</h3><p>Status changes, notes and interviews in time order for every application.</p></li>
+      <li data-reveal><span class="extra-icon">⌕</span><h3>Search and filter</h3><p>Find the right application by company, role, location, remote or your own tags.</p></li>
+      <li data-reveal><span class="extra-icon">↧</span><h3>Export to CSV</h3><p>Download everything and open it in Excel. Switched on and off with a feature flag.</p></li>
+      <li data-reveal><span class="extra-icon">◐</span><h3>Light and dark</h3><p>Dark by default, light in one click. Your choice is remembered.</p></li>
     </ul>
   </div>
 </section>
 
 {# ================= Hur den är byggd: tåget åker när man scrollar ================= #}
-<section class="built" id="byggd">
+<section class="built" id="built">
   <div class="site-wrap">
-    <h2 class="section-title" data-reveal>Byggd och driftad som en riktig produkt</h2>
-    <p class="section-lead" data-reveal>Spåret är mitt DevOps-projekt. Varje ändring går samma väg från commit till produktion, utan att någon loggar in i Azure för hand.</p>
+    <h2 class="section-title" data-reveal>Built and run like a real product</h2>
+    <p class="section-lead" data-reveal>Spåret is my DevOps project. Every change takes the same path from commit to production, without anyone logging in to Azure by hand.</p>
 
     <div class="pipeline" data-pipeline>
       <div class="pl-track"><i class="pl-fill" data-pl-fill></i><span class="pl-train" data-pl-train></span></div>
       <ol>
-        <li data-pl-stop="0"><span class="pl-dot"></span><strong>Commit</strong><span>Push till main på GitHub</span></li>
-        <li data-pl-stop="1"><span class="pl-dot"></span><strong>Test</strong><span>44 tester mot en riktig PostgreSQL</span></li>
-        <li data-pl-stop="2"><span class="pl-dot"></span><strong>Säkerhet</strong><span>Trivy skannar imagen</span></li>
-        <li data-pl-stop="3"><span class="pl-dot"></span><strong>Registry</strong><span>Taggas med commit-SHA i ACR</span></li>
-        <li data-pl-stop="4"><span class="pl-dot"></span><strong>Produktion</strong><span>Container Apps byter version</span></li>
+        <li data-pl-stop="0"><span class="pl-dot"></span><strong>Commit</strong><span>Push to main on GitHub</span></li>
+        <li data-pl-stop="1"><span class="pl-dot"></span><strong>Test</strong><span>33 tests against a real PostgreSQL</span></li>
+        <li data-pl-stop="2"><span class="pl-dot"></span><strong>Security</strong><span>Trivy scans the image</span></li>
+        <li data-pl-stop="3"><span class="pl-dot"></span><strong>Registry</strong><span>Tagged with the commit SHA in ACR</span></li>
+        <li data-pl-stop="4"><span class="pl-dot"></span><strong>Production</strong><span>Container Apps rolls out the new version</span></li>
       </ol>
     </div>
 
     <div class="stack-grid">
-      <div data-reveal><h3>Terraform</h3><p>All infrastruktur är kod, med remote state i Azure Storage.</p></div>
-      <div data-reveal><h3>Front Door och HTTPS</h3><p>Egen domän med certifikat som förnyas automatiskt.</p></div>
-      <div data-reveal><h3>Inga lösenord i koden</h3><p>Key Vault och Managed Identity för appen, OIDC för pipelinen.</p></div>
-      <div data-reveal><h3>Privat databas</h3><p>PostgreSQL i ett eget subnät som inte går att nå från internet.</p></div>
-      <div data-reveal><h3>Feature flags</h3><p>Nya funktioner släpps med Unleash och stängs av på en sekund.</p></div>
-      <div data-reveal><h3>Observability</h3><p>OpenTelemetry skickar spårning och mätvärden till Application Insights, och larm går till mejlen.</p></div>
+      <div data-reveal><h3>Terraform</h3><p>All infrastructure is code, with remote state in Azure Storage.</p></div>
+      <div data-reveal><h3>Front Door and HTTPS</h3><p>Custom domain with a certificate that renews automatically.</p></div>
+      <div data-reveal><h3>No passwords in the code</h3><p>Key Vault and Managed Identity for the app, OIDC for the pipeline.</p></div>
+      <div data-reveal><h3>Private database</h3><p>PostgreSQL in its own subnet, unreachable from the internet.</p></div>
+      <div data-reveal><h3>Feature flags</h3><p>New features are released with Unleash and switched off in a second.</p></div>
+      <div data-reveal><h3>Observability</h3><p>OpenTelemetry sends traces and metrics to Application Insights, and alerts go to email.</p></div>
     </div>
 
     <a class="status-link" href="{{ url_for('status') }}" data-reveal>
       <span class="status-dot" aria-hidden="true"></span>
-      <span data-live-commit>Se driftstatus, version och flaggor live</span>
+      <span data-live-commit>See live status, version and flags</span>
     </a>
   </div>
 </section>
 
 <section class="closing">
   <div class="site-wrap closing-inner" data-reveal>
-    <h2>Testa själv på en minut</h2>
-    <p>Demot har påhittade ansökningar som du kan dra runt, öppna och ändra.</p>
+    <h2>Try it yourself in a minute</h2>
+    <p>The demo has made-up applications you can drag around, open and edit.</p>
     <form method="post" action="{{ url_for('demo_start') }}">
       <input type="hidden" name="csrf" value="{{ csrf_token }}">
-      <button class="button button-large button-signal" type="submit">Prova demot</button>
+      <button class="button button-large button-signal" type="submit">Try the demo</button>
     </form>
   </div>
 </section>

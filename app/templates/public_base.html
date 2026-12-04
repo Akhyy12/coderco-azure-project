@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="sv" data-theme="dark">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Spåret{% endblock %}</title>
-  <meta name="description" content="Spåret håller koll på varje jobbansökan, från sparad annons till erbjudande. Byggd och driftad på Azure med Terraform, GitHub Actions och feature flags.">
+  <meta name="description" content="Spåret keeps track of every job application, from saved listing to offer. Built and run on Azure with Terraform, GitHub Actions and feature flags.">
   <script src="{{ url_for('static', filename='site-early.js') }}"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -12,7 +12,6 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='site.css') }}">
   <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
-  <link rel="manifest" href="{{ url_for('manifest') }}">
   <meta name="theme-color" content="#0f151b">
 </head>
 <body class="site">
@@ -26,20 +25,20 @@
         </svg>
         Spåret
       </a>
-      <nav class="site-links" aria-label="Sidor">
-        <a href="{{ url_for('landing') }}#funktioner">Funktioner</a>
-        <a href="{{ url_for('landing') }}#byggd">Hur den är byggd</a>
+      <nav class="site-links" aria-label="Pages">
+        <a href="{{ url_for('landing') }}#features">Features</a>
+        <a href="{{ url_for('landing') }}#built">How it is built</a>
         <a href="{{ url_for('status') }}" {% if request.endpoint == 'status' %}aria-current="page"{% endif %}>Status</a>
         <a href="https://github.com/Akhyy12/coderco-azure-project" rel="noopener">GitHub</a>
       </nav>
       <div class="site-actions">
         {% if session.logged_in %}
-          <a class="button button-small" href="{{ url_for('board') }}">Till tavlan</a>
+          <a class="button button-small" href="{{ url_for('board') }}">Go to board</a>
         {% else %}
-          <a class="site-login" href="{{ url_for('login') }}">Logga in</a>
+          <a class="site-login" href="{{ url_for('login') }}">Log in</a>
           <form method="post" action="{{ url_for('demo_start') }}">
             <input type="hidden" name="csrf" value="{{ csrf_token }}">
-            <button class="button button-small button-signal" type="submit">Prova demot</button>
+            <button class="button button-small button-signal" type="submit">Try the demo</button>
           </form>
         {% endif %}
       </div>
@@ -50,11 +49,11 @@
 
   <footer class="site-footer">
     <div class="site-wrap site-footer-inner">
-      <p>Byggd och driftad av <strong>Ömer Tiftikci</strong>. Ett DevOps-projekt på Azure.</p>
-      <nav aria-label="Länkar">
-        <a href="https://github.com/Akhyy12/coderco-azure-project" rel="noopener">Källkod</a>
+      <p>Built and run by <strong>Ömer Tiftikci</strong>. A DevOps project on Azure.</p>
+      <nav aria-label="Links">
+        <a href="https://github.com/Akhyy12/coderco-azure-project" rel="noopener">Source code</a>
         <a href="{{ url_for('status') }}">Status</a>
-        <a href="{{ url_for('login') }}">Logga in</a>
+        <a href="{{ url_for('login') }}">Log in</a>
       </nav>
     </div>
   </footer>

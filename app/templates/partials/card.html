@@ -16,11 +16,11 @@
       <span class="tags">{% for t in a.tags %}<span class="tag">{{ t }}</span>{% endfor %}</span>
     {% endif %}
     {% if a.next_interview_at %}
-      <span class="signal signal-interview">Intervju {{ a.next_interview_at|tid }}</span>
+      <span class="signal signal-interview">Interview {{ a.next_interview_at|when }}</span>
     {% elif a.follow_up %}
-      <span class="signal signal-wait">Inget svar på {{ a.waiting_days }} dagar</span>
+      <span class="signal signal-wait">No reply for {{ a.waiting_days }} days</span>
     {% elif a.deadline_soon %}
-      <span class="signal signal-deadline">Sista dag {{ a.deadline|relativ }}</span>
+      <span class="signal signal-deadline">Deadline {{ a.deadline|relative }}</span>
     {% endif %}
   </a>
 </li>

@@ -90,6 +90,14 @@ resource "azurerm_postgresql_flexible_server_database" "unleash" {
   collation = "en_US.utf8"
 }
 
+# Spåret: egen databas på samma server som Unleash (ingen extra kostnad)
+resource "azurerm_postgresql_flexible_server_database" "sparet" {
+  name      = "jobtracker"
+  server_id = azurerm_postgresql_flexible_server.main.id
+  charset   = "UTF8"
+  collation = "en_US.utf8"
+}
+
 # ---------- 4c: Key Vault ----------
 
 data "azurerm_client_config" "current" {}
@@ -194,6 +202,35 @@ resource "azurerm_key_vault_secret" "unleash_admin_password" {
 resource "azurerm_key_vault_secret" "unleash_backend_token" {
   name         = "unleash-backend-token"
   value        = "default:development.${random_password.unleash_token.result}"
+  key_vault_id = azurerm_key_vault.main.id
+  depends_on   = [azurerm_role_assignment.kv_me]
+}
+
+# ---------- Spåret: hemligheter ----------
+
+# Lösenordet du loggar in med. Läs det med:
+# az keyvault secret show --vault-name kv-omer-unleash-ne -n sparet-app-password --query value -o tsv
+resource "random_password" "sparet_app" {
+  length  = 20
+  special = false
+}
+
+# Signerar inloggnings-cookien. Byts den loggas alla ut.
+resource "random_password" "sparet_secret_key" {
+  length  = 64
+  special = false
+}
+
+resource "azurerm_key_vault_secret" "sparet_app_password" {
+  name         = "sparet-app-password"
+  value        = random_password.sparet_app.result
+  key_vault_id = azurerm_key_vault.main.id
+  depends_on   = [azurerm_role_assignment.kv_me]
+}
+
+resource "azurerm_key_vault_secret" "sparet_secret_key" {
+  name         = "sparet-secret-key"
+  value        = random_password.sparet_secret_key.result
   key_vault_id = azurerm_key_vault.main.id
   depends_on   = [azurerm_role_assignment.kv_me]
 }
@@ -330,16 +367,36 @@ resource "azurerm_container_app" "flask" {
     key_vault_secret_id = azurerm_key_vault_secret.unleash_backend_token.versionless_id
     identity            = azurerm_user_assigned_identity.apps.id
   }
+  secret {
+    name                = "db-password"
+    key_vault_secret_id = azurerm_key_vault_secret.db_password.versionless_id
+    identity            = azurerm_user_assigned_identity.apps.id
+  }
+  secret {
+    name                = "app-password"
+    key_vault_secret_id = azurerm_key_vault_secret.sparet_app_password.versionless_id
+    identity            = azurerm_user_assigned_identity.apps.id
+  }
+  secret {
+    name                = "secret-key"
+    key_vault_secret_id = azurerm_key_vault_secret.sparet_secret_key.versionless_id
+    identity            = azurerm_user_assigned_identity.apps.id
+  }
+  secret {
+    name  = "appinsights"
+    value = azurerm_application_insights.main.connection_string
+  }
 
   template {
-    min_replicas = 0
+    # Alltid minst en igång: ingen kallstart när någon (t.ex. en rekryterare) öppnar sajten.
+    min_replicas = 1
     max_replicas = 1
 
     container {
       name   = "flask"
       image  = "${azurerm_container_registry.main.login_server}/flask:v1"
-      cpu    = 0.25
-      memory = "0.5Gi"
+      cpu    = 0.5
+      memory = "1Gi"
 
       env {
         name  = "UNLEASH_URL"
@@ -350,10 +407,59 @@ resource "azurerm_container_app" "flask" {
         secret_name = "unleash-token"
       }
 
+      # Databasen
+      env {
+        name  = "DATABASE_HOST"
+        value = azurerm_postgresql_flexible_server.main.fqdn
+      }
+      env {
+        name  = "DATABASE_NAME"
+        value = azurerm_postgresql_flexible_server_database.sparet.name
+      }
+      env {
+        name  = "DATABASE_USERNAME"
+        value = azurerm_postgresql_flexible_server.main.administrator_login
+      }
+      env {
+        name        = "DATABASE_PASSWORD"
+        secret_name = "db-password"
+      }
+      env {
+        name  = "DATABASE_SSL"
+        value = "true"
+      }
+
+      # Inloggning
+      env {
+        name        = "APP_PASSWORD"
+        secret_name = "app-password"
+      }
+      env {
+        name        = "SECRET_KEY"
+        secret_name = "secret-key"
+      }
+      env {
+        name  = "PUBLIC_URL"
+        value = "https://tm.omertiftikci.com"
+      }
+
+      # Observability
+      env {
+        name        = "APPLICATIONINSIGHTS_CONNECTION_STRING"
+        secret_name = "appinsights"
+      }
+
+      # Lever processen? (rör inte databasen, så en pausad databas startar inte om appen)
       liveness_probe {
         transport = "HTTP"
         port      = 3000
-        path      = "/"
+        path      = "/static/theme.js"
+      }
+      # Redo för trafik? (kollar även databasen)
+      readiness_probe {
+        transport = "HTTP"
+        port      = 3000
+        path      = "/health"
       }
     }
   }

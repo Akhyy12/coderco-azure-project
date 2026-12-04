@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% block title %}{% if application %}Redigera {{ application.company }}{% else %}Ny ansökan{% endif %} – Spåret{% endblock %}
+{% block title %}{% if application %}Edit {{ application.company }}{% else %}New application{% endif %} – Spåret{% endblock %}
 {% block content %}
 
 {% macro field(name, label, type="text", hint=None, required=False, placeholder="") %}
   <div class="field{% if errors.get(name) %} has-error{% endif %}">
-    <label for="{{ name }}">{{ label }}{% if not required %} <span class="optional">(valfritt)</span>{% endif %}</label>
+    <label for="{{ name }}">{{ label }}{% if not required %} <span class="optional">(optional)</span>{% endif %}</label>
     <input id="{{ name }}" name="{{ name }}" type="{{ type }}"
            value="{{ data.get(name) or '' }}" placeholder="{{ placeholder }}"
            {% if required %}required{% endif %}
@@ -14,41 +14,25 @@
   </div>
 {% endmacro %}
 
-<a class="back" href="{{ url_for('detail', app_id=application.id) if application else url_for('board') }}">{{ 'Tillbaka' if application else 'Tavlan' }}</a>
+<a class="back" href="{{ url_for('detail', app_id=application.id) if application else url_for('board') }}">{{ 'Back' if application else 'Board' }}</a>
 
 <div class="form-page">
-  <h1>{% if application %}Redigera {{ application.company }}{% elif status == 'applied' %}Ny skickad ansökan{% else %}Nytt jobb att söka{% endif %}</h1>
-
-  {% if not application and flag.get('platsbanken-import') %}
-    <form class="import" id="importera" method="post" action="{{ url_for('import_ad') }}">
-      <input type="hidden" name="csrf" value="{{ csrf_token }}">
-      <label for="url">Hämta från Platsbanken</label>
-      <p class="field-hint">Klistra in länken till annonsen, så fylls företag, roll, ort och sista dag i åt dig.</p>
-      <div class="import-row">
-        <input id="url" name="url" type="text" inputmode="url" value="{{ import_url or '' }}"
-               placeholder="arbetsformedlingen.se/platsbanken/annonser/…"
-               {% if import_error %}aria-invalid="true" aria-describedby="url-error"{% endif %}>
-        <button class="button button-quiet" type="submit">Hämta</button>
-      </div>
-      {% if import_error %}<p class="field-error" id="url-error">{{ import_error }}</p>{% endif %}
-    </form>
-  {% endif %}
+  <h1>{% if application %}Edit {{ application.company }}{% elif status == 'applied' %}New sent application{% else %}New job to apply for{% endif %}</h1>
 
   <form class="form" method="post" action="{{ url_for('edit', app_id=application.id) if application else url_for('new') }}" novalidate>
     <input type="hidden" name="csrf" value="{{ csrf_token }}">
     {% if not application %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
-    {% if platsbanken_id %}<input type="hidden" name="platsbanken_id" value="{{ platsbanken_id }}">{% endif %}
 
     <fieldset>
-      <legend>Jobbet</legend>
+      <legend>The job</legend>
       <div class="field-row">
-        {{ field("company", "Företag", required=True) }}
-        {{ field("role", "Roll", required=True) }}
+        {{ field("company", "Company", required=True) }}
+        {{ field("role", "Role", required=True) }}
       </div>
       <div class="field-row">
-        {{ field("location", "Ort", placeholder="Stockholm") }}
+        {{ field("location", "Location", placeholder="Stockholm") }}
         <div class="field">
-          <span class="label" id="work_mode-label">Arbetssätt <span class="optional">(valfritt)</span></span>
+          <span class="label" id="work_mode-label">Work mode <span class="optional">(optional)</span></span>
           <div class="segmented" role="radiogroup" aria-labelledby="work_mode-label">
             {% for key, label in WORK_MODES.items() %}
               <label><input type="radio" name="work_mode" value="{{ key }}" {% if data.get('work_mode') == key %}checked{% endif %}><span>{{ label }}</span></label>
@@ -57,34 +41,34 @@
         </div>
       </div>
       <div class="field-row">
-        {{ field("salary", "Lön", placeholder="Fast månadslön, 42 000 kr") }}
-        {{ field("deadline", "Sista ansökningsdag", type="date") }}
+        {{ field("salary", "Salary", placeholder="Monthly salary, 42 000 SEK") }}
+        {{ field("deadline", "Application deadline", type="date") }}
       </div>
-      {{ field("link", "Länk till annonsen", type="url", placeholder="https://") }}
+      {{ field("link", "Link to the job listing", type="url", placeholder="https://") }}
     </fieldset>
 
     <fieldset>
-      <legend>Din ansökan</legend>
+      <legend>Your application</legend>
       <div class="field-row">
-        {{ field("contact", "Kontaktperson", placeholder="Stina Bengtsson, Wrknest") }}
+        {{ field("contact", "Contact person", placeholder="Sarah Berg, recruiter") }}
         {% if application or status == 'applied' %}
-          {{ field("applied_on", "Skickad", type="date", hint="Blir dagens datum om du lämnar det tomt." if not application else None) }}
+          {{ field("applied_on", "Sent", type="date", hint="Defaults to today if you leave it empty." if not application else None) }}
         {% endif %}
       </div>
       <div class="field{% if errors.get('tags') %} has-error{% endif %}">
-        <label for="tags">Taggar <span class="optional">(valfritt)</span></label>
-        <input id="tags" name="tags" type="text" value="{{ (data.get('tags') or [])|join(', ') }}" placeholder="azure, devops, drömjobb" aria-describedby="tags-hint">
-        <p class="field-hint" id="tags-hint">Separera med komma. Du kan filtrera tavlan på dem.</p>
+        <label for="tags">Tags <span class="optional">(optional)</span></label>
+        <input id="tags" name="tags" type="text" value="{{ (data.get('tags') or [])|join(', ') }}" placeholder="azure, devops, dream job" aria-describedby="tags-hint">
+        <p class="field-hint" id="tags-hint">Separate with commas. You can filter the board by them.</p>
       </div>
       <div class="field">
-        <label for="notes">Om jobbet <span class="optional">(valfritt)</span></label>
-        <textarea id="notes" name="notes" rows="5" placeholder="Varför det här jobbet? Vad de söker, teknik de använder, vem du känner där.">{{ data.get('notes') or '' }}</textarea>
+        <label for="notes">About the job <span class="optional">(optional)</span></label>
+        <textarea id="notes" name="notes" rows="5" placeholder="Why this job? What they are looking for, the tech they use, who you know there.">{{ data.get('notes') or '' }}</textarea>
       </div>
     </fieldset>
 
     <div class="form-actions">
-      <button class="button" type="submit">{% if application %}Spara ändringar{% else %}Lägg till på tavlan{% endif %}</button>
-      <a class="text-button" href="{{ url_for('detail', app_id=application.id) if application else url_for('board') }}">Avbryt</a>
+      <button class="button" type="submit">{% if application %}Save changes{% else %}Add to board{% endif %}</button>
+      <a class="text-button" href="{{ url_for('detail', app_id=application.id) if application else url_for('board') }}">Cancel</a>
     </div>
   </form>
 </div>

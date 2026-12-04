@@ -15,9 +15,6 @@ KNOWN_FLAGS = [
     "follow-up-reminder",  # markerar ansökningar som väntat på svar länge
     "csv-export",          # knapp för att ladda ner allt som CSV
     "maintenance-mode",    # kill switch: stoppar alla ändringar
-    "platsbanken-import",  # hämta annonser från Platsbanken
-    "email-reminders",     # påminnelser via mejl (reminders.py)
-    "document-uploads",    # ladda upp CV och personligt brev
 ]
 
 
@@ -29,7 +26,7 @@ class Flags:
     def init_app(self, app):
         url = os.environ.get("UNLEASH_URL")
         if not url:
-            log.warning("UNLEASH_URL saknas – alla feature flags är AV")
+            log.warning("UNLEASH_URL is missing – all feature flags are OFF")
             return
         from UnleashClient import UnleashClient
 
@@ -52,7 +49,7 @@ class Flags:
         try:
             return self.client.is_enabled(name)
         except Exception:  # noqa: BLE001 – en flagga får aldrig fälla appen
-            log.exception("Kunde inte läsa flaggan %s", name)
+            log.exception("Could not read the flag %s", name)
             return False
 
     def snapshot(self):

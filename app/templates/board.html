@@ -1,20 +1,20 @@
 {% extends "base.html" %}
-{% block title %}Tavla – Spåret{% endblock %}
+{% block title %}Board – Spåret{% endblock %}
 {% block main_class %}page page-wide{% endblock %}
 {% block content %}
 
 <header class="page-head board-head">
-  <h1>Tavla</h1>
-  <p class="muted">{{ total }} ansökning{{ 'ar' if total != 1 }}{% if columns.interview %}, {{ columns.interview|length }} på intervju{% endif %}</p>
+  <h1>Board</h1>
+  <p class="muted">{{ total }} application{{ 's' if total != 1 }}{% if columns.interview %}, {{ columns.interview|length }} at interview stage{% endif %}</p>
 </header>
 
 <div class="board-toolbar">
   <div class="search">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-    <label class="visually-hidden" for="search">Sök</label>
-    <input id="search" type="search" placeholder="Sök företag, roll, ort eller tagg" autocomplete="off" data-board-search>
+    <label class="visually-hidden" for="search">Search</label>
+    <input id="search" type="search" placeholder="Search company, role, location or tag" autocomplete="off" data-board-search>
   </div>
-  <div class="filters" role="group" aria-label="Filtrera">
+  <div class="filters" role="group" aria-label="Filter">
     {% for key, label in WORK_MODES.items() %}
       <button type="button" class="chip" data-filter-mode="{{ key }}" aria-pressed="false">{{ label }}</button>
     {% endfor %}
@@ -24,7 +24,7 @@
   </div>
   <div class="toolbar-end">
     <span class="result-count" data-result-count hidden></span>
-    {% if flag.get('csv-export') %}<a class="text-button" href="{{ url_for('export_csv') }}">Ladda ner CSV</a>{% endif %}
+    {% if flag.get('csv-export') %}<a class="text-button" href="{{ url_for('export_csv') }}">Download CSV</a>{% endif %}
   </div>
 </div>
 
@@ -37,11 +37,10 @@
       <circle cx="207" cy="20" r="11" class="st st-interview"/>
       <circle cx="300" cy="20" r="11" class="st st-offer"/>
     </svg>
-    <h1>Första stationen väntar</h1>
-    <p>Lägg till ett jobb du vill söka. Sen drar du kortet vidare längs linjen när något händer, från sparad annons till erbjudande.</p>
+    <h1>The first station is waiting</h1>
+    <p>Add a job you want to apply for. Then drag the card along the line as things happen, from saved listing to offer.</p>
     <div class="first-run-actions">
-      <a class="button" href="{{ url_for('new') }}">Lägg till en ansökan</a>
-      {% if flag.get('platsbanken-import') %}<a class="button button-quiet" href="{{ url_for('new') }}#importera">Hämta från Platsbanken</a>{% endif %}
+      <a class="button" href="{{ url_for('new') }}">Add an application</a>
     </div>
   </section>
 {% else %}
@@ -57,12 +56,12 @@
           {% for a in columns[status] %}{% include "partials/card.html" %}{% endfor %}
         </ol>
         {% if status in ('saved', 'applied') %}
-          <a class="column-add" href="{{ url_for('new', status=status) }}">Lägg till {{ 'sparat jobb' if status == 'saved' else 'skickad ansökan' }}</a>
+          <a class="column-add" href="{{ url_for('new', status=status) }}">Add {{ 'a saved job' if status == 'saved' else 'a sent application' }}</a>
         {% endif %}
       </section>
     {% endfor %}
   </div>
-  <p class="board-hint">Dra korten mellan kolumnerna. På mobilen håller du inne kortet en stund innan du drar. Tryck / för att söka.</p>
+  <p class="board-hint">Drag cards between columns. On mobile, press and hold a card before dragging. Press / to search.</p>
 {% endif %}
 
 {% endblock %}

@@ -1,8 +1,13 @@
-flask>=3.1,<4
-gunicorn>=23,<24
-psycopg[binary]>=3.2,<4
-UnleashClient
-tzdata
-azure-identity
-azure-storage-blob
-azure-monitor-opentelemetry
+# Paketen appen använder direkt, med exakta versioner.
+# requirements.lock innehåller ALLA paket (även deras beroenden) och är det Docker installerar.
+# Uppdatera så här (från repo-roten): ändra en version här, och kör sedan
+#   docker run --rm -v "$PWD/app:/app" -w /app python:3.12-slim \
+#     sh -c "pip install -q -r requirements.txt && pip freeze > requirements.lock"
+
+Flask==3.1.3
+gunicorn==23.0.0
+psycopg==3.3.9
+psycopg-binary==3.3.9
+UnleashClient==7.0.1
+tzdata==2026.6
+azure-monitor-opentelemetry==1.8.12

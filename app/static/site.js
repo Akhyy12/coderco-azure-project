@@ -17,24 +17,10 @@ const revealer = new IntersectionObserver((entries) => {
   entries.forEach((entry) => {
     if (!entry.isIntersecting) return;
     entry.target.classList.add("is-visible");
-    const counter = entry.target.querySelector("[data-count-to]");
-    if (counter) countUp(counter);
     revealer.unobserve(entry.target);
   });
 }, { rootMargin: "0px 0px -12% 0px" });
 $$("[data-reveal]").forEach((el) => revealer.observe(el));
-
-function countUp(el) {
-  const target = Number(el.dataset.countTo);
-  if (calm || !target) return;
-  const start = performance.now();
-  const step = (now) => {
-    const t = Math.min(1, (now - start) / 1100);
-    el.textContent = Math.round(target * (1 - Math.pow(1 - t, 3)));
-    if (t < 1) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-}
 
 // ---------- Den levande tavlan i startsektionen ----------
 (function liveBoard() {
@@ -42,13 +28,13 @@ function countUp(el) {
   if (!root || calm) return;
   const board = $(".mini-board", root);
   const original = board.innerHTML;
-  const LABELS = { saved: "Sparad", applied: "Sökt", interview: "Intervju", offer: "Erbjudande", rejected: "Nej" };
+  const LABELS = { saved: "Saved", applied: "Applied", interview: "Interview", offer: "Offer", rejected: "Rejected" };
 
   // Manus: vilket kort som flyttas vart, och vad kortet visar efteråt.
   const script = [
-    ["Fjällsjö Bank", "interview", ["interview", "Intervju mån 14:00"]],
+    ["Fjällsjö Bank", "interview", ["interview", "Interview Mon 14:00"]],
     ["Nordlink Energi", "applied", null],
-    ["Läntrafiken Data", "offer", ["offer", "Erbjudande mottaget"]],
+    ["Läntrafiken Data", "offer", ["offer", "Offer received"]],
     ["Kvarnby Logistik", "applied", null],
     ["Sundsvik Spel", "rejected", null],
     ["Ekholm & Co", "interview", ["interview", "Intervju fre 09:30"]],
@@ -101,7 +87,7 @@ function countUp(el) {
       card.appendChild(em);
     }
     const t = toastEl();
-    t.textContent = `${name} flyttad till ${LABELS[to]}`;
+    t.textContent = `${name} moved to ${LABELS[to]}`;
     t.classList.add("is-on");
     await wait(1400);
     t.classList.remove("is-on");
@@ -141,7 +127,7 @@ function countUp(el) {
       steps.forEach((s) => s.classList.toggle("is-active", s === entry.target));
       stage.dataset.stage = entry.target.dataset.step;
       $("[data-stage-badge]", stage).textContent =
-        { 1: "Sökt", 2: "Sökt", 3: "Intervju", 4: "Erbjudande" }[entry.target.dataset.step];
+        { 1: "Applied", 2: "Applied", 3: "Interview", 4: "Offer" }[entry.target.dataset.step];
     });
   }, { rootMargin: "-45% 0px -45% 0px" });
   steps.forEach((s) => observer.observe(s));
@@ -198,14 +184,14 @@ function countUp(el) {
     const commit = data.version.commit !== "lokal" ? data.version.commit.slice(0, 7) : null;
     if (pill) {
       $("[data-live-text]", pill).textContent = data.ok
-        ? (commit ? `Live på Azure, version ${commit}` : "Live, allt fungerar")
-        : "Driftstörning just nu";
+        ? (commit ? `Live on Azure, version ${commit}` : "Live, all systems operational")
+        : "Service disruption right now";
       if (!data.ok) $(".status-dot", pill).classList.add("is-down");
     }
     if (link && data.ok) {
       link.textContent = commit
-        ? `Allt fungerar just nu. Version ${commit} körs i produktion.`
-        : "Allt fungerar just nu. Se version och flaggor live.";
+        ? `All systems operational. Version ${commit} is running in production.`
+        : "All systems operational. See version and flags live.";
     }
   } catch (e) { /* länken fungerar ändå */ }
 })();

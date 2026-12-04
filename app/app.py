@@ -21,8 +21,6 @@ from flask import (
 import db
 import demo
 import logic
-import platsbanken
-import storage
 from flags import KNOWN_FLAGS, flags
 from telemetry import telemetry
 
@@ -40,7 +38,7 @@ app.config.update(
     # Lokalt körs appen på http, i Azure alltid https.
     SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "true") == "true",
     PERMANENT_SESSION_LIFETIME=timedelta(days=30),
-    MAX_CONTENT_LENGTH=6 * 1024 * 1024,  # uppladdade CV:n får vara max 5 MB
+    MAX_CONTENT_LENGTH=64 * 1024,
 )
 APP_PASSWORD = os.environ["APP_PASSWORD"]
 
@@ -50,7 +48,7 @@ flags.init_app(app)
 STARTED_AT = datetime.now(timezone.utc)
 VERSION = {
     # Sätts av pipelinen när imagen byggs (docker build --build-arg GIT_SHA=...).
-    "commit": os.environ.get("GIT_SHA", "lokal"),
+    "commit": os.environ.get("GIT_SHA", "local"),
     "built_at": os.environ.get("BUILD_TIME"),
     # Sätts automatiskt av Azure Container Apps.
     "revision": os.environ.get("CONTAINER_APP_REVISION"),
@@ -58,20 +56,7 @@ VERSION = {
 }
 
 # Sidor som får visas utan inloggning.
-PUBLIC_ENDPOINTS = {
-    "landing", "login", "demo_start", "status", "status_json", "health", "static",
-    "calendar_feed", "service_worker", "manifest",
-}
-
-_storage = None
-
-
-def files():
-    """Lagringen skapas först när den behövs (Blob-klienten är lite långsam att starta)."""
-    global _storage
-    if _storage is None:
-        _storage = storage.from_env()
-    return _storage
+PUBLIC_ENDPOINTS = {"landing", "login", "demo_start", "status", "status_json", "health", "static"}
 
 
 # ---------- Säkerhet ----------
@@ -91,7 +76,7 @@ def require_login():
         return None
     if not session.get("logged_in"):
         if wants_json():
-            return jsonify(error="Du är utloggad. Ladda om sidan."), 401
+            return jsonify(error="You are logged out. Reload the page."), 401
         return redirect(url_for("login", next=request.path))
     return None
 
@@ -105,8 +90,8 @@ def check_csrf():
     expected = session.get("csrf", "")
     if not expected or not hmac.compare_digest(sent, expected):
         if wants_json():
-            return jsonify(error="Sidan har gått ut. Ladda om och försök igen."), 400
-        abort(400, "Formuläret har gått ut. Ladda om sidan och försök igen.")
+            return jsonify(error="The page has expired. Reload and try again."), 400
+        abort(400, "The form has expired. Reload the page and try again.")
     return None
 
 
@@ -116,8 +101,8 @@ def block_writes_in_maintenance():
     if request.method == "POST" and request.endpoint not in ("login", "logout"):
         if flags.on("maintenance-mode"):
             if wants_json():
-                return jsonify(error="Underhåll pågår. Ändringar är pausade en stund."), 503
-            flash("Underhåll pågår. Ändringar är pausade en stund.", "warning")
+                return jsonify(error="Maintenance in progress. Changes are paused for a moment."), 503
+            flash("Maintenance in progress. Changes are paused for a moment.", "warning")
             return redirect(request.referrer or url_for("board"))
     return None
 
@@ -156,43 +141,43 @@ def template_globals():
     }
 
 
-# ---------- Datum på svenska ----------
+# ---------- Datum på engelska (svensk tid) ----------
 
-MONTHS = ["jan", "feb", "mars", "apr", "maj", "juni", "juli", "aug", "sep", "okt", "nov", "dec"]
-WEEKDAYS = ["mån", "tis", "ons", "tor", "fre", "lör", "sön"]
+MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 
-@app.template_filter("datum")
-def datum(value, year=False):
-    """3 dec, eller 3 dec 2026 – oberoende av serverns språk."""
+@app.template_filter("short_date")
+def short_date(value, year=False):
+    """Dec 3, eller Dec 3, 2026 – oberoende av serverns språk."""
     if not value:
         return ""
     if hasattr(value, "astimezone"):
         value = value.astimezone(logic.STOCKHOLM)
-    text = f"{value.day} {MONTHS[value.month - 1]}"
-    return f"{text} {value.year}" if year else text
+    text = f"{MONTHS[value.month - 1]} {value.day}"
+    return f"{text}, {value.year}" if year else text
 
 
-@app.template_filter("tid")
-def tid(value, weekday=True):
-    """tor 11 dec 14:00 i svensk tid."""
+@app.template_filter("when")
+def when(value, weekday=True):
+    """Thu Dec 11, 14:00 i svensk tid."""
     local = value.astimezone(logic.STOCKHOLM)
-    text = f"{local.day} {MONTHS[local.month - 1]} {local:%H:%M}"
+    text = f"{MONTHS[local.month - 1]} {local.day}, {local:%H:%M}"
     return f"{WEEKDAYS[local.weekday()]} {text}" if weekday else text
 
 
-@app.template_filter("relativ")
-def relativ(value):
-    """idag, igår, för 3 dagar sedan, om 2 dagar."""
+@app.template_filter("relative")
+def relative(value):
+    """today, tomorrow, yesterday, in 2 days, 3 days ago."""
     local = value.astimezone(logic.STOCKHOLM).date() if hasattr(value, "astimezone") else value
     diff = (local - date.today()).days
     if diff == 0:
-        return "idag"
+        return "today"
     if diff == 1:
-        return "imorgon"
+        return "tomorrow"
     if diff == -1:
-        return "igår"
-    return f"om {diff} dagar" if diff > 0 else f"för {-diff} dagar sedan"
+        return "yesterday"
+    return f"in {diff} days" if diff > 0 else f"{-diff} days ago"
 
 
 # ---------- Hjälpfunktioner ----------
@@ -225,16 +210,6 @@ def sorted_interviews(app_id):
     return upcoming + past
 
 
-def detail_extras(app_id):
-    linked = db.contacts_for(app_id)
-    linked_ids = {c["id"] for c in linked}
-    return {
-        "contacts": linked,
-        "other_contacts": [c for c in db.list_contacts() if c["id"] not in linked_ids],
-        "documents": db.documents_for(app_id),
-    }
-
-
 def decorate(applications):
     """Lägger till sånt som tavlan visar men som inte ligger i databasen."""
     follow_up = flags.on("follow-up-reminder")
@@ -247,7 +222,7 @@ def decorate(applications):
 
 # ---------- Inloggning ----------
 
-@app.route("/logga-in", methods=["GET", "POST"])
+@app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "GET" and session.get("workspace") == "owner":
         return redirect(url_for("board"))
@@ -266,14 +241,14 @@ def login():
                 target = url_for("board")
             return redirect(target)
         telemetry.count("login_failed")
-        log.warning("Misslyckad inloggning från %s",
+        log.warning("Failed login from %s",
                     request.headers.get("X-Forwarded-For", request.remote_addr))
         time.sleep(1)  # gör det långsamt att gissa lösenord
-        error = "Fel lösenord."
+        error = "Wrong password."
     return render_template("login.html", error=error), (401 if error else 200)
 
 
-@app.post("/logga-ut")
+@app.post("/logout")
 def logout():
     was_demo = session.get("workspace", "").startswith("demo-")
     session.clear()
@@ -318,14 +293,14 @@ def demo_start():
     session["logged_in"] = True
     session["workspace"] = workspace
     session["csrf"] = secrets.token_urlsafe(32)
-    log.info("Ny demo-sandlåda %s", workspace)
+    log.info("New demo sandbox %s", workspace)
     telemetry.count("demo_started", description="Antal startade demon")
     return redirect(url_for("board"))
 
 
 # ---------- Tavlan ----------
 
-@app.get("/tavla")
+@app.get("/board")
 def board():
     applications = decorate(db.list_applications())
     return render_template(
@@ -336,14 +311,14 @@ def board():
     )
 
 
-@app.post("/api/ansokan/<int:app_id>/flytta")
+@app.post("/api/applications/<int:app_id>/move")
 def api_move(app_id):
     """Anropas av tavlan när ett kort dras till en ny plats."""
     find_or_404(app_id)
     payload = request.get_json(silent=True) or {}
     status = payload.get("status")
     if not logic.valid_status(status):
-        return jsonify(error="Okänd kolumn."), 400
+        return jsonify(error="Unknown column."), 400
 
     def number(key):
         value = payload.get(key)
@@ -358,14 +333,13 @@ def api_move(app_id):
 
 # ---------- Översikt ----------
 
-@app.get("/oversikt")
+@app.get("/overview")
 def overview():
     applications = decorate(db.list_applications())
     events = db.status_events()
     stats = logic.statistics(events) if flags.on("show-statistics") else None
     return render_template(
         "overview.html",
-        goal=logic.weekly_goal(events, db.get_settings()["weekly_goal"]),
         counts=db.count_by_status(),
         stats=stats,
         interviews=db.upcoming_interviews(days=14),
@@ -376,7 +350,7 @@ def overview():
 
 # ---------- Ansökningar ----------
 
-@app.route("/ny", methods=["GET", "POST"])
+@app.route("/new", methods=["GET", "POST"])
 def new():
     data, errors = {"tags": []}, {}
     status = request.values.get("status", "saved")
@@ -387,34 +361,16 @@ def new():
         if status == "applied" and not data.get("applied_on") and not errors:
             data["applied_on"] = date.today()
         if not errors:
-            app_id = db.create_application(data, status, request.form.get("platsbanken_id") or None)
-            telemetry.count("applications_created", {"source": "platsbanken" if request.form.get("platsbanken_id") else "manual"})
-            flash(f"{data['company']} ligger nu på linjen.", "ok")
+            app_id = db.create_application(data, status)
+            telemetry.count("applications_created")
+            flash(f"{data['company']} is now on the line.", "ok")
             return redirect(url_for("detail", app_id=app_id))
     return render_template("form.html", data=data, errors=errors, application=None, status=status), (
         422 if errors else 200
     )
 
 
-@app.post("/importera")
-@feature("platsbanken-import")
-def import_ad():
-    """Hämtar en annons från Platsbanken och fyller i formuläret."""
-    try:
-        ad_id = platsbanken.parse_ad_id(request.form.get("url"))
-        data = platsbanken.to_form(platsbanken.fetch_ad(ad_id), ad_id)
-    except platsbanken.PlatsbankenError as err:
-        return render_template(
-            "form.html", data={"tags": []}, errors={}, application=None,
-            status="saved", import_error=str(err), import_url=request.form.get("url", ""),
-        ), 422
-    flash("Annonsen är hämtad. Kolla uppgifterna och spara.", "ok")
-    return render_template(
-        "form.html", data=data, errors={}, application=None, status="saved", platsbanken_id=ad_id,
-    )
-
-
-@app.get("/ansokan/<int:app_id>")
+@app.get("/applications/<int:app_id>")
 def detail(app_id):
     application = decorate([find_or_404(app_id)])[0]
     events = db.events_for(app_id)
@@ -427,13 +383,12 @@ def detail(app_id):
         events=events,
         interviews=sorted_interviews(app_id),
         moves=logic.NEXT_MOVES[application["status"]],
-        moved_from=request.args.get("fran"),
+        moved_from=request.args.get("from"),
         interview_errors={},
-        **detail_extras(app_id),
     )
 
 
-@app.route("/ansokan/<int:app_id>/redigera", methods=["GET", "POST"])
+@app.route("/applications/<int:app_id>/edit", methods=["GET", "POST"])
 def edit(app_id):
     application = find_or_404(app_id)
     data, errors = application, {}
@@ -441,51 +396,45 @@ def edit(app_id):
         data, errors = logic.clean_form(request.form)
         if not errors:
             db.update_application(app_id, data)
-            flash("Ändringarna är sparade.", "ok")
+            flash("Your changes are saved.", "ok")
             return redirect(url_for("detail", app_id=app_id))
     return render_template("form.html", data=data, errors=errors, application=application, status=None), (
         422 if errors else 200
     )
 
 
-@app.post("/ansokan/<int:app_id>/flytta")
+@app.post("/applications/<int:app_id>/move")
 def move(app_id):
     application = find_or_404(app_id)
     target = request.form.get("status")
     if not logic.valid_status(target):
-        abort(400, "Den ansökan kan inte flyttas dit.")
+        abort(400, "That application cannot be moved there.")
     db.move_application(app_id, target)
     telemetry.count("applications_moved", {"to": target, "via": "detail"})
-    flash(f"Flyttad till {db.LABELS[target]}.", "ok")
-    return redirect(url_for("detail", app_id=app_id, fran=application["status"]))
+    flash(f"Moved to {db.LABELS[target]}.", "ok")
+    return redirect(url_for("detail", app_id=app_id, **{"from": application["status"]}))
 
 
-@app.post("/ansokan/<int:app_id>/anteckning")
+@app.post("/applications/<int:app_id>/notes")
 def add_note(app_id):
     find_or_404(app_id)
     body = (request.form.get("body") or "").strip()[:2000]
     if body:
         db.add_event(app_id, "note", body=body)
-    return redirect(url_for("detail", app_id=app_id) + "#tidslinje")
+    return redirect(url_for("detail", app_id=app_id) + "#timeline")
 
 
-@app.post("/ansokan/<int:app_id>/ta-bort")
+@app.post("/applications/<int:app_id>/delete")
 def delete(app_id):
     application = find_or_404(app_id)
-    blobs = db.blob_names_for_application(app_id)
     db.delete_application(app_id)
-    for name in blobs:
-        try:
-            files().delete(name)
-        except Exception:  # noqa: BLE001 – raden i databasen är redan borta
-            log.exception("Kunde inte ta bort filen %s", name)
-    flash(f"{application['company']} är borttagen.", "ok")
+    flash(f"{application['company']} has been deleted.", "ok")
     return redirect(url_for("board"))
 
 
 # ---------- Intervjuer ----------
 
-@app.get("/intervjuer")
+@app.get("/interviews")
 def interviews():
     return render_template(
         "interviews.html",
@@ -494,7 +443,7 @@ def interviews():
     )
 
 
-@app.post("/ansokan/<int:app_id>/intervju")
+@app.post("/applications/<int:app_id>/interviews")
 def add_interview(app_id):
     application = find_or_404(app_id)
     data, errors = logic.clean_interview(request.form)
@@ -505,183 +454,42 @@ def add_interview(app_id):
             "detail.html", a=decorate([application])[0], stops=stops, rejected_at=rejected_at,
             events=events, interviews=sorted_interviews(app_id),
             moves=logic.NEXT_MOVES[application["status"]], moved_from=None,
-            interview_errors=errors, interview_form=request.form, **detail_extras(app_id),
+            interview_errors=errors, interview_form=request.form,
         ), 422
     db.create_interview(app_id, data)
     # En inbokad intervju betyder att ansökan har kommit till stationen Intervju.
     if application["status"] in ("saved", "applied"):
         db.move_application(app_id, "interview")
-        flash("Intervjun är inbokad och ansökan flyttad till Intervju.", "ok")
-        return redirect(url_for("detail", app_id=app_id, fran=application["status"]))
-    flash("Intervjun är inbokad.", "ok")
+        flash("Interview scheduled and the application moved to Interview.", "ok")
+        return redirect(url_for("detail", app_id=app_id, **{"from": application["status"]}))
+    flash("Interview scheduled.", "ok")
     return redirect(url_for("detail", app_id=app_id))
 
 
-@app.post("/intervju/<int:interview_id>/resultat")
+@app.post("/interviews/<int:interview_id>/outcome")
 def interview_outcome(interview_id):
     interview = db.get_interview(interview_id) or abort(404)
     db.save_outcome(interview_id, (request.form.get("outcome") or "").strip()[:2000] or None)
-    flash("Anteckningen från intervjun är sparad.", "ok")
+    flash("Your interview notes are saved.", "ok")
     return redirect(url_for("detail", app_id=interview["application_id"]))
 
 
-@app.post("/intervju/<int:interview_id>/ta-bort")
+@app.post("/interviews/<int:interview_id>/delete")
 def delete_interview(interview_id):
     interview = db.get_interview(interview_id) or abort(404)
     db.delete_interview(interview_id)
-    flash("Intervjun är borttagen.", "ok")
+    flash("The interview has been deleted.", "ok")
     return redirect(url_for("detail", app_id=interview["application_id"]))
 
 
-@app.get("/intervju/<int:interview_id>.ics")
+@app.get("/interviews/<int:interview_id>.ics")
 def interview_ics(interview_id):
     interview = db.get_interview(interview_id) or abort(404)
     return Response(
         logic.to_ics(interview, request.host),
         mimetype="text/calendar",
-        headers={"Content-Disposition": f'attachment; filename="intervju-{interview_id}.ics"'},
+        headers={"Content-Disposition": f'attachment; filename="interview-{interview_id}.ics"'},
     )
-
-
-# ---------- Kontakter ----------
-
-@app.get("/kontakter")
-def contacts():
-    return render_template("contacts.html", contacts=db.list_contacts())
-
-
-@app.route("/kontakter/ny", methods=["GET", "POST"])
-def new_contact():
-    data, errors = {}, {}
-    if request.method == "POST":
-        data, errors = logic.clean_contact(request.form)
-        if not errors:
-            contact_id = db.create_contact(data)
-            flash(f"{data['name']} är sparad.", "ok")
-            return redirect(url_for("contact", contact_id=contact_id))
-    return render_template("contact_form.html", data=data, errors=errors, contact=None), (422 if errors else 200)
-
-
-@app.get("/kontakter/<int:contact_id>")
-def contact(contact_id):
-    person = db.get_contact(contact_id) or abort(404)
-    return render_template("contact.html", c=person, applications=db.applications_for_contact(contact_id))
-
-
-@app.route("/kontakter/<int:contact_id>/redigera", methods=["GET", "POST"])
-def edit_contact(contact_id):
-    person = db.get_contact(contact_id) or abort(404)
-    data, errors = person, {}
-    if request.method == "POST":
-        data, errors = logic.clean_contact(request.form)
-        if not errors:
-            db.update_contact(contact_id, data)
-            flash("Kontakten är uppdaterad.", "ok")
-            return redirect(url_for("contact", contact_id=contact_id))
-    return render_template("contact_form.html", data=data, errors=errors, contact=person), (422 if errors else 200)
-
-
-@app.post("/kontakter/<int:contact_id>/ta-bort")
-def delete_contact(contact_id):
-    person = db.get_contact(contact_id) or abort(404)
-    db.delete_contact(contact_id)
-    flash(f"{person['name']} är borttagen.", "ok")
-    return redirect(url_for("contacts"))
-
-
-@app.post("/ansokan/<int:app_id>/kontakt")
-def link_contact(app_id):
-    application = find_or_404(app_id)
-    contact_id = request.form.get("contact_id", type=int)
-    name = (request.form.get("name") or "").strip()
-    if contact_id:
-        db.get_contact(contact_id) or abort(404)
-    elif name:
-        data, errors = logic.clean_contact({"name": name, "company": application["company"]})
-        if errors:
-            abort(400, errors.get("name") or "Kontrollera namnet.")
-        contact_id = db.create_contact(data)
-    else:
-        abort(400, "Välj en kontakt eller skriv ett namn.")
-    db.link_contact(app_id, contact_id)
-    return redirect(url_for("detail", app_id=app_id) + "#kontakter")
-
-
-@app.post("/ansokan/<int:app_id>/kontakt/<int:contact_id>/ta-bort")
-def unlink_contact(app_id, contact_id):
-    find_or_404(app_id)
-    db.unlink_contact(app_id, contact_id)
-    return redirect(url_for("detail", app_id=app_id) + "#kontakter")
-
-
-# ---------- Dokument ----------
-
-DOCUMENT_KINDS = {"cv": "CV", "letter": "Personligt brev", "other": "Annat"}
-
-
-@app.post("/ansokan/<int:app_id>/dokument")
-@feature("document-uploads")
-def upload_document(app_id):
-    find_or_404(app_id)
-    if session.get("workspace") != "owner":
-        flash("Uppladdning är avstängd i demot.", "warning")
-        return redirect(url_for("detail", app_id=app_id) + "#dokument")
-    upload = request.files.get("file")
-    kind = request.form.get("kind") if request.form.get("kind") in DOCUMENT_KINDS else "other"
-    try:
-        data = upload.read() if upload else b""
-        ext, content_type = storage.check(upload.filename if upload else "", data)
-    except storage.UploadError as err:
-        flash(str(err), "warning")
-        return redirect(url_for("detail", app_id=app_id) + "#dokument")
-    name = storage.new_blob_name(ext)
-    files().save(name, data, content_type)
-    filename = os.path.basename(upload.filename)[:150]
-    db.add_document(app_id, kind, filename, name, content_type, len(data))
-    flash(f"{filename} är uppladdad.", "ok")
-    return redirect(url_for("detail", app_id=app_id) + "#dokument")
-
-
-@app.get("/dokument/<int:document_id>")
-def download_document(document_id):
-    doc = db.get_document(document_id) or abort(404)
-    return Response(
-        files().load(doc["blob_name"]),
-        mimetype=doc["content_type"],
-        headers={
-            "Content-Disposition": f'attachment; filename="{doc["filename"].replace(chr(34), "")}"',
-            "Cache-Control": "private, no-store",
-        },
-    )
-
-
-@app.post("/dokument/<int:document_id>/ta-bort")
-def delete_document(document_id):
-    doc = db.get_document(document_id) or abort(404)
-    db.delete_document(document_id)
-    try:
-        files().delete(doc["blob_name"])
-    except Exception:  # noqa: BLE001
-        log.exception("Kunde inte ta bort filen %s", doc["blob_name"])
-    flash(f"{doc['filename']} är borttagen.", "ok")
-    return redirect(url_for("detail", app_id=doc["application_id"]) + "#dokument")
-
-
-# ---------- Kommandomenyn (Ctrl+K) ----------
-
-@app.get("/api/sok")
-def search_index():
-    apps, people = db.search_index()
-    items = [
-        {"title": a["company"], "subtitle": f"{a['role']}, {db.LABELS[a['status']]}",
-         "url": url_for("detail", app_id=a["id"]), "group": "Ansökningar"}
-        for a in apps
-    ] + [
-        {"title": c["name"], "subtitle": c["company"] or "Kontakt",
-         "url": url_for("contact", contact_id=c["id"]), "group": "Kontakter"}
-        for c in people
-    ]
-    return jsonify(items=items)
 
 
 # ---------- Status ----------
@@ -690,29 +498,21 @@ def collect_status():
     checks = {}
     try:
         info = db.status_info()
-        checks["database"] = {"ok": True, "detail": f"PostgreSQL {info['version'].split()[0]}, svarar på {info['latency_ms']:.0f} ms"}
+        checks["database"] = {"ok": True, "detail": f"PostgreSQL {info['version'].split()[0]}, responds in {info['latency_ms']:.0f} ms"}
     except Exception:  # noqa: BLE001
-        log.exception("Status: databasen svarar inte")
+        log.exception("Status: the database is not responding")
         info = None
-        checks["database"] = {"ok": False, "detail": "Svarar inte"}
+        checks["database"] = {"ok": False, "detail": "Not responding"}
 
     if flags.client is None:
-        checks["unleash"] = {"ok": False, "detail": "Inte konfigurerad, alla flaggor är av"}
+        checks["unleash"] = {"ok": False, "detail": "Not configured, all flags are off"}
     else:
         ready = bool(getattr(flags.client, "is_initialized", True))
-        checks["unleash"] = {"ok": ready, "detail": "Ansluten, flaggorna läses var 15:e sekund" if ready else "Startar"}
-
-    try:
-        store = files()
-        kind = "Azure Blob Storage" if isinstance(store, storage.BlobStorage) else "Lokal disk"
-        checks["storage"] = {"ok": bool(store.healthy()), "detail": kind}
-    except Exception:  # noqa: BLE001
-        log.exception("Status: lagringen svarar inte")
-        checks["storage"] = {"ok": False, "detail": "Svarar inte"}
+        checks["unleash"] = {"ok": ready, "detail": "Connected, flags are refreshed every 15 seconds" if ready else "Starting"}
 
     uptime = datetime.now(timezone.utc) - STARTED_AT
     return {
-        "ok": all(c["ok"] for c in (checks["database"], checks["storage"])),
+        "ok": checks["database"]["ok"],
         "checks": checks,
         "version": VERSION,
         "uptime_minutes": int(uptime.total_seconds() // 60),
@@ -733,70 +533,13 @@ def status_json():
     return jsonify(data), (200 if data["ok"] else 503)
 
 
-# ---------- Inställningar och kalender ----------
-
-@app.route("/installningar", methods=["GET", "POST"])
-def settings():
-    if request.method == "POST":
-        action = request.form.get("action")
-        if action == "goal":
-            goal = request.form.get("weekly_goal", type=int)
-            if not goal or not 1 <= goal <= 50:
-                flash("Välj ett veckomål mellan 1 och 50.", "warning")
-            else:
-                db.set_weekly_goal(goal)
-                flash(f"Veckomålet är {goal} ansökningar.", "ok")
-        elif action == "calendar":
-            db.set_calendar_token(secrets.token_urlsafe(24))
-            flash("Ny kalenderlänk skapad. Den gamla slutar fungera.", "ok")
-        elif action == "calendar_off":
-            db.set_calendar_token(None)
-            flash("Kalenderlänken är avstängd.", "ok")
-        return redirect(url_for("settings"))
-    current = db.get_settings()
-    feed_url = None
-    if current["calendar_token"]:
-        # Bakom Front Door är PUBLIC_URL den riktiga adressen (tm.omertiftikci.com).
-        base = os.environ.get("PUBLIC_URL", request.host_url).rstrip("/")
-        feed_url = base + url_for("calendar_feed", token=current["calendar_token"])
-    return render_template("settings.html", s=current, feed_url=feed_url)
-
-
-@app.get("/kalender/<token>.ics")
-def calendar_feed(token):
-    """Kalenderprenumeration. Den hemliga token i länken är inloggningen."""
-    workspace = db.workspace_for_calendar(token) if len(token) >= 20 else None
-    if workspace is None:
-        abort(404)
-    body = logic.to_calendar(db.calendar_interviews(workspace), request.host)
-    return Response(body, mimetype="text/calendar", headers={"Cache-Control": "private, max-age=900"})
-
-
-# ---------- Mobilapp (PWA) ----------
-
-@app.get("/sw.js")
-def service_worker():
-    # Måste ligga i roten för att få styra hela sajten.
-    response = app.send_static_file("sw.js")
-    response.headers["Cache-Control"] = "no-cache"
-    response.headers["Service-Worker-Allowed"] = "/"
-    return response
-
-
-@app.get("/manifest.webmanifest")
-def manifest():
-    response = app.send_static_file("manifest.webmanifest")
-    response.mimetype = "application/manifest+json"
-    return response
-
-
 # ---------- Export och drift ----------
 
 @app.get("/export.csv")
 @feature("csv-export")
 def export_csv():
     body = logic.to_csv(db.list_applications())
-    filename = f"ansokningar-{date.today().isoformat()}.csv"
+    filename = f"applications-{date.today().isoformat()}.csv"
     return Response(
         body,
         mimetype="text/csv",
@@ -810,14 +553,13 @@ def health():
     try:
         db.ping()
     except Exception:  # noqa: BLE001
-        log.exception("Health check: databasen svarar inte")
+        log.exception("Health check: the database is not responding")
         return {"status": "BAD", "database": "down"}, 503
     return {"status": "GOOD", "database": "up"}
 
 
 @app.errorhandler(400)
 @app.errorhandler(404)
-@app.errorhandler(413)
 @app.errorhandler(429)
 def client_error(err):
     if wants_json():

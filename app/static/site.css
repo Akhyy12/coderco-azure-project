@@ -243,14 +243,6 @@
 }
 .mini-toast.is-on { opacity: 1; translate: -50% 0; }
 
-/* ---------- Siffror ---------- */
-.numbers { position: relative; z-index: 2; border-top: 1px solid var(--border); background: var(--surface); }
-.numbers-inner { display: grid; grid-template-columns: repeat(4, 1fr); }
-.numbers-inner > div { display: flex; flex-direction: column; padding: 2rem 1.5rem 1.8rem 0; }
-.numbers-inner > div + div { padding-left: 1.5rem; border-left: 1px solid var(--border); }
-.numbers strong { font-size: 2.75rem; font-weight: 900; line-height: 1; letter-spacing: -0.03em; }
-.numbers span { margin-top: 0.5rem; color: var(--text-2); font-size: 0.9375rem; }
-
 /* ---------- Sticky scroll-berättelsen ---------- */
 .story { padding: 7rem 0 4rem; }
 .story-grid { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: 4rem; margin-top: 3rem; }
@@ -558,9 +550,6 @@
   .story-step { min-height: 60vh; }
   .showcase-inner { grid-template-columns: 1fr; gap: 2rem; }
   .extra-grid, .stack-grid { grid-template-columns: 1fr 1fr; }
-  .numbers-inner { grid-template-columns: 1fr 1fr; }
-  .numbers-inner > div:nth-child(3) { padding-left: 0; border-left: 0; }
-  .numbers-inner > div:nth-child(n + 3) { border-top: 1px solid var(--border); }
   .status-grid { grid-template-columns: 1fr; }
 }
 
@@ -593,4 +582,16 @@
   .js [data-reveal], .js .line-in, .js [data-show] { opacity: 1 !important; translate: none !important; animation: none !important; transition: none !important; }
   .sl-fill, .sl-train, .mini-cursor { transition: none !important; }
   .js .status-dot { animation: none; }
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-weight: 800;
 }

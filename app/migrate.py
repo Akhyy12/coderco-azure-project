@@ -12,10 +12,10 @@ log = logging.getLogger("migrate")
 for attempt in range(1, 31):
     try:
         db.migrate(log=log.info)
-        log.info("Databasen är redo")
+        log.info("The database is ready")
         break
     except psycopg.OperationalError as exc:  # databasen går inte att nå (än)
         if attempt == 30:
-            raise SystemExit(f"Gav upp: {exc}") from exc
-        log.warning("Databasen svarar inte än (försök %s/30): %s", attempt, exc)
+            raise SystemExit(f"Gave up: {exc}") from exc
+        log.warning("The database is not responding yet (attempt %s/30): %s", attempt, exc)
         time.sleep(5)

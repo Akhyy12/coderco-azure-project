@@ -21,26 +21,43 @@ jobs:
   test:
     name: Test Flask app
     runs-on: ubuntu-latest
+
+    # En riktig PostgreSQL bara för testerna. Försvinner när jobbet är klart.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: jobtracker
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: app/requirements*.txt
 
       - name: Install dependencies
-        run: pip install -r app/requirements.txt
+        run: pip install -r app/requirements-dev.txt
 
-      - name: Check syntax
-        run: python -m compileall -q app
-
-      - name: Smoke test (appen startar och svarar)
+      - name: Run tests
         working-directory: app
         env:
-          UNLEASH_URL: http://localhost:4242/api
-          UNLEASH_API_TOKEN: dummy
-        run: |
-          python -c "import app; r = app.app.test_client().get('/tasks'); assert r.status_code == 200, r.status_code; print('Smoke test OK')"
+          DATABASE_HOST: localhost
+          DATABASE_NAME: jobtracker
+          DATABASE_USERNAME: test
+          DATABASE_PASSWORD: test
+        run: pytest -v
 
   build-push-deploy:
     name: Build, scan, push, deploy (${{ matrix.name }})
@@ -76,7 +93,11 @@ jobs:
         run: az acr login --name $ACR_NAME
 
       - name: Build image
-        run: docker build -t $IMAGE ./${{ matrix.context }}
+        run: |
+          docker build \
+            --build-arg GIT_SHA=${{ github.sha }} \
+            --build-arg BUILD_TIME=$(date -u +%Y-%m-%dT%H:%MZ) \
+            -t $IMAGE ./${{ matrix.context }}
 
       - name: Scan image with Trivy
         uses: aquasecurity/trivy-action@v0.36.0

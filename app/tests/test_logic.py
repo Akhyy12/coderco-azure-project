@@ -6,7 +6,6 @@ from datetime import date, datetime, timedelta, timezone
 import pytest
 
 import logic
-import platsbanken
 
 NOW = datetime(2026, 12, 3, 12, 0, tzinfo=timezone.utc)
 
@@ -108,7 +107,7 @@ def test_csv_blocks_formulas():
              "work_mode": "remote", "salary": None}]
     out = logic.to_csv(rows)
     assert "'=HYPERLINK" in out
-    assert "Distans" in out
+    assert "Remote" in out
 
 
 def test_ics_file():
@@ -119,56 +118,3 @@ def test_ics_file():
     assert "DTSTART:20261211T130000Z" in ics
     assert r"Fråga om\, och om\; teamet" in ics
     assert ics.endswith("END:VCALENDAR\r\n")
-
-
-# ---------- Platsbanken ----------
-
-def test_parse_platsbanken_links():
-    assert platsbanken.parse_ad_id("https://arbetsformedlingen.se/platsbanken/annonser/31060227") == "31060227"
-    assert platsbanken.parse_ad_id("31060227") == "31060227"
-    with pytest.raises(platsbanken.PlatsbankenError):
-        platsbanken.parse_ad_id("https://evil.example/31060227")
-
-
-def test_platsbanken_ad_to_form():
-    ad = {
-        "headline": "DevOps Engineer",
-        "employer": {"name": "Trafikverket"},
-        "workplace_address": {"municipality": "Solna"},
-        "application_deadline": "2026-12-20T23:59:59",
-        "salary_description": "Individuell lönesättning",
-    }
-
-    def fake_open(request, timeout):
-        assert request.full_url.endswith("/ad/31060227")
-        return io.BytesIO(json.dumps(ad).encode())
-
-    data = platsbanken.to_form(platsbanken.fetch_ad("31060227", opener=fake_open), "31060227")
-    assert data["company"] == "Trafikverket"
-    assert data["role"] == "DevOps Engineer"
-    assert data["location"] == "Solna"
-    assert data["deadline"] == date(2026, 12, 20)
-    assert data["link"].endswith("/annonser/31060227")
-
-
-def test_weekly_goal_and_streak():
-    today = date(2026, 12, 3)  # torsdag
-    def sent(app_id, days_ago):
-        return {"application_id": app_id, "status": "applied",
-                "changed_at": datetime(2026, 12, 3, 10, tzinfo=timezone.utc) - timedelta(days=days_ago)}
-    events = [sent(1, 0), sent(2, 1)]                      # den här veckan: 2
-    events += [sent(10 + i, 7) for i in range(3)]          # förra veckan: 3
-    events += [sent(20 + i, 14) for i in range(3)]         # veckan före: 3
-    g = logic.weekly_goal(events, goal=3, today=today)
-    assert g["done"] == 2 and g["left"] == 1
-    assert g["streak"] == 2
-    assert g["days_left"] == 3
-    assert logic.weekly_goal(events, goal=2, today=today)["streak"] == 3
-
-
-def test_calendar_feed_has_all_interviews():
-    rows = [{"id": i, "kind": "phone", "company": f"F{i}", "role": "R", "location": None, "prep": None,
-             "starts_at": datetime(2026, 12, 10 + i, 9, tzinfo=timezone.utc)} for i in range(3)]
-    cal = logic.to_calendar(rows, "tm.example")
-    assert cal.count("BEGIN:VEVENT") == 3
-    assert "X-WR-CALNAME" in cal

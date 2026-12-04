@@ -12,10 +12,10 @@ DEMO_APPLICATIONS = [
     ("Kvarnby Logistik", "DevOps Engineer", "saved", "Malmö", "onsite", ["kubernetes"], [4], None),
     ("Fjällsjö Bank", "Platform Engineer", "applied", "Stockholm", "hybrid", ["azure", "devops"], [14, 12], None),
     ("Sundsvik Spel", "Site Reliability Engineer", "applied", "Göteborg", "remote", ["sre", "linux"], [5, 4], None),
-    ("Ekholm & Co", "Drifttekniker", "applied", "Uppsala", "onsite", ["drift"], [20, 18], None),
+    ("Ekholm & Co", "Operations Technician", "applied", "Uppsala", "onsite", ["operations"], [20, 18], None),
     ("Läntrafiken Data", "DevOps Engineer", "interview", "Solna", "hybrid", ["azure", "ci/cd"], [16, 15, 4], None),
     ("Tallgren Medtech", "Infrastructure Engineer", "offer", "Lund", "hybrid", ["terraform"], [40, 38, 28, 7], None),
-    ("Brofors Telecom", "Cloud Operations", "rejected", "Kista", "onsite", ["nätverk"], [33, 31, 19], None),
+    ("Brofors Telecom", "Cloud Operations", "rejected", "Kista", "onsite", ["networking"], [33, 31, 19], None),
 ]
 
 
@@ -58,43 +58,27 @@ def seed(conn, workspace):
 
     lantrafiken = ids["Läntrafiken Data"]
     conn.execute(
-        """UPDATE applications SET contact = 'Maria Ek, rekryterare',
-                  notes = 'Team på åtta som driftar biljettsystemet. Azure, Terraform och GitHub Actions.',
-                  salary = 'Individuell lönesättning',
-                  link = 'https://arbetsformedlingen.se/platsbanken/annonser/31060227'
+        """UPDATE applications SET contact = 'Maria Ek, recruiter',
+                  notes = 'Team of eight running the ticketing platform. Azure, Terraform and GitHub Actions.',
+                  salary = 'Individual salary',
+                  link = 'https://example.com/jobs/devops-engineer'
             WHERE id = %s""",
         [lantrafiken],
     )
     conn.execute(
         """INSERT INTO interviews (application_id, starts_at, kind, with_whom, location, prep)
            VALUES (%s, date_trunc('day', now()) + interval '2 days 10 hours', 'technical',
-                   'Teamleaden och en utvecklare', 'Teams',
-                   'Gå igenom CI/CD-pipelinen i mitt projekt. Förbered en incident jag löst och vad jag lärde mig.')""",
+                   'The team lead and a developer', 'Teams',
+                   'Walk through the CI/CD pipeline in my project. Prepare an incident I solved and what I learned.')""",
         [lantrafiken],
     )
     conn.execute(
         """INSERT INTO interviews (application_id, starts_at, kind, with_whom, outcome)
            VALUES (%s, now() - interval '4 days', 'phone', 'Maria Ek',
-                   'Kort samtal, ca 20 min. De gillade att jag byggt hela kedjan själv.')""",
+                   'Short call, about 20 min. They liked that I built the whole chain myself.')""",
         [lantrafiken],
     )
     conn.execute(
         "INSERT INTO events (application_id, kind, body, created_at) VALUES (%s, 'note', %s, now() - interval '3 days')",
-        [lantrafiken, "Maria ringde tillbaka, de vill gå vidare med en teknisk intervju."],
-    )
-    contact = conn.execute(
-        """INSERT INTO contacts (workspace, name, company, title, email, last_contacted_on, notes)
-           VALUES (%s, 'Maria Ek', 'Läntrafiken Data', 'Rekryterare', 'maria.ek@example.com',
-                   current_date - 3, 'Trevlig och snabb på att svara. Föredrar telefon.')
-           RETURNING id""",
-        [workspace],
-    ).fetchone()
-    conn.execute(
-        "INSERT INTO application_contacts (application_id, contact_id) VALUES (%s, %s)",
-        [lantrafiken, contact["id"]],
-    )
-    conn.execute(
-        """INSERT INTO contacts (workspace, name, company, title, last_contacted_on)
-           VALUES (%s, 'Johan Lind', 'Tallgren Medtech', 'Teamlead Infrastructure', current_date - 7)""",
-        [workspace],
+        [lantrafiken, "Maria called back, they want to move on with a technical interview."],
     )

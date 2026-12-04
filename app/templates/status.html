@@ -2,15 +2,12 @@
 {% block title %}Status – Spåret{% endblock %}
 {% block content %}
 
-{% set names = {'database': 'Databas', 'unleash': 'Feature flags (Unleash)', 'storage': 'Fillagring'} %}
+{% set names = {'database': 'Database', 'unleash': 'Feature flags (Unleash)'} %}
 {% set flag_text = {
-  'show-statistics': 'Nyckeltal och diagram på översikten',
-  'follow-up-reminder': 'Markera ansökningar som väntat länge',
-  'csv-export': 'Export till CSV',
-  'maintenance-mode': 'Underhållsläge (stoppar alla ändringar)',
-  'platsbanken-import': 'Hämta annonser från Platsbanken',
-  'email-reminders': 'Påminnelser via mejl',
-  'document-uploads': 'Ladda upp CV och brev',
+  'show-statistics': 'Key figures and charts on the overview',
+  'follow-up-reminder': 'Highlight applications waiting too long',
+  'csv-export': 'Export to CSV',
+  'maintenance-mode': 'Maintenance mode (pauses all changes)',
 } %}
 
 <section class="status-page">
@@ -18,20 +15,20 @@
     <div class="status-hero{% if not s.ok %} is-down{% endif %}">
       <span class="status-dot status-dot-large" aria-hidden="true"></span>
       <div>
-        <h1>{% if s.ok %}Allt fungerar{% else %}Något är fel just nu{% endif %}</h1>
-        <p>Kollat {{ now_utc|tid(weekday=False) }}. Sidan visar samma data som <a href="{{ url_for('status_json') }}">/status.json</a>.</p>
+        <h1>{% if s.ok %}All systems operational{% else %}Something is wrong right now{% endif %}</h1>
+        <p>Checked {{ now_utc|when(weekday=False) }}. This page shows the same data as <a href="{{ url_for('status_json') }}">/status.json</a>.</p>
       </div>
     </div>
 
     <div class="status-grid">
       <section class="status-card">
-        <h2>Tjänster</h2>
+        <h2>Services</h2>
         <ul class="checklist">
           {% for key, check in s.checks.items() %}
             <li class="{{ 'is-ok' if check.ok else 'is-bad' }}">
               <span class="check-dot" aria-hidden="true"></span>
               <span><strong>{{ names[key] }}</strong><span class="muted">{{ check.detail }}</span></span>
-              <span class="check-word">{{ 'OK' if check.ok else 'Fel' }}</span>
+              <span class="check-word">{{ 'OK' if check.ok else 'Down' }}</span>
             </li>
           {% endfor %}
         </ul>
@@ -41,28 +38,28 @@
         <h2>Version</h2>
         <dl class="kv">
           <div><dt>Commit</dt><dd class="code">
-            {% if s.version.commit != 'lokal' %}<a href="https://github.com/Akhyy12/coderco-azure-project/commit/{{ s.version.commit }}" rel="noopener">{{ s.version.commit[:7] }}</a>{% else %}lokal utveckling{% endif %}
+            {% if s.version.commit != 'local' %}<a href="https://github.com/Akhyy12/coderco-azure-project/commit/{{ s.version.commit }}" rel="noopener">{{ s.version.commit[:7] }}</a>{% else %}local development{% endif %}
           </dd></div>
-          {% if s.version.built_at %}<div><dt>Byggd</dt><dd>{{ s.version.built_at }}</dd></div>{% endif %}
+          {% if s.version.built_at %}<div><dt>Built</dt><dd>{{ s.version.built_at }}</dd></div>{% endif %}
           {% if s.version.revision %}<div><dt>Revision</dt><dd class="code">{{ s.version.revision }}</dd></div>{% endif %}
-          <div><dt>Replika</dt><dd class="code">{{ s.version.replica }}</dd></div>
-          <div><dt>Uppe sedan</dt><dd>{{ s.uptime_minutes // 60 }} h {{ s.uptime_minutes % 60 }} min</dd></div>
-          <div><dt>Migrationer</dt><dd class="code">{{ s.migrations|join(', ') or '–' }}</dd></div>
-          {% if s.demos is not none %}<div><dt>Aktiva demon</dt><dd>{{ s.demos }}</dd></div>{% endif %}
+          <div><dt>Replica</dt><dd class="code">{{ s.version.replica }}</dd></div>
+          <div><dt>Uptime</dt><dd>{{ s.uptime_minutes // 60 }} h {{ s.uptime_minutes % 60 }} min</dd></div>
+          <div><dt>Migrations</dt><dd class="code">{{ s.migrations|join(', ') or '–' }}</dd></div>
+          {% if s.demos is not none %}<div><dt>Active demos</dt><dd>{{ s.demos }}</dd></div>{% endif %}
         </dl>
       </section>
     </div>
 
     <section class="status-card">
-      <h2>Feature flags i produktion</h2>
-      <p class="muted">Styrs i Unleash. En flagga som slås av försvinner ur appen inom 15 sekunder, utan ny deploy.</p>
+      <h2>Feature flags in production</h2>
+      <p class="muted">Controlled in Unleash. A flag that is switched off disappears from the app within 15 seconds, without a new deploy.</p>
       <ul class="flag-list">
         {% for name, on in s.flags.items() %}
           <li class="{{ 'is-on' if on else 'is-off' }}">
             <span class="flag-switch" aria-hidden="true"></span>
             <code>{{ name }}</code>
             <span class="muted">{{ flag_text.get(name, '') }}</span>
-            <span class="flag-word">{{ 'På' if on else 'Av' }}</span>
+            <span class="flag-word">{{ 'On' if on else 'Off' }}</span>
           </li>
         {% endfor %}
       </ul>

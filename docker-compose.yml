@@ -30,27 +30,11 @@ services:
       SECRET_KEY: ${SECRET_KEY}              # signerar inloggnings-cookien
       APP_PASSWORD: ${APP_PASSWORD}          # lösenordet du loggar in med
       COOKIE_SECURE: "false"                 # lokalt körs vi på http
-      PUBLIC_URL: http://localhost:3000      # används i länkarna i påminnelsemejlen
-      SMTP_HOST: mailpit                     # lokalt fångas alla mejl av Mailpit
-      SMTP_PORT: "1025"
-      SMTP_STARTTLS: "false"
-      MAIL_FROM: sparet@localhost
-      MAIL_TO: du@localhost
-      UPLOAD_DIR: /data/uploads              # uppladdade CV:n (i Azure: Blob Storage)
-    volumes:
-      - uploads:/data/uploads
     depends_on:
       db:
         condition: service_healthy
       unleash:
         condition: service_started
-
-  # Mailpit: fångar mejlen lokalt så att inget skickas på riktigt.
-  # Öppna http://localhost:8025 för att se dem.
-  mailpit:
-    image: axllent/mailpit:latest
-    ports:
-      - "8025:8025"
 
   # PostgreSQL: en server, två databaser (unleash + jobtracker)
   db:
@@ -69,5 +53,4 @@ services:
 
 volumes:
   unleash-db-data:
-  uploads:
   

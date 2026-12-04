@@ -54,7 +54,7 @@ $$("form[data-confirm]").forEach((form) => {
     });
     const filtering = words.length || active.modes.size || active.tags.size;
     counter.hidden = !filtering;
-    counter.textContent = `Visar ${shown} av ${cards.length}`;
+    counter.textContent = `Showing ${shown} of ${cards.length}`;
   }
 
   search.addEventListener("input", apply);
@@ -172,16 +172,16 @@ $$("form[data-confirm]").forEach((form) => {
     const { before, after } = neighbours(card);
     const undo = () => fromList.insertBefore(card, fromNext);
     try {
-      const response = await fetch(`/api/ansokan/${card.dataset.id}/flytta`, {
+      const response = await fetch(`/api/applications/${card.dataset.id}/move`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
         body: JSON.stringify({ status, before: cardPosition(before), after: cardPosition(after) }),
       });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error || "Det gick inte att flytta kortet.");
+      if (!response.ok) throw new Error(result.error || "Could not move the card.");
       card.dataset.position = result.position;
       updateCounts(result.counts);
-      if (status !== fromStatus) toast(`Flyttad till ${$("h2", column).textContent}`);
+      if (status !== fromStatus) toast(`Moved to ${$("h2", column).textContent}`);
     } catch (err) {
       undo();
       toast(err.message, true);
@@ -263,7 +263,7 @@ $$("form[data-confirm]").forEach((form) => {
       progress.classList.add("is-moving");
       place(current);
     }));
-    // Ta bort ?fran= så att animationen inte körs igen vid omladdning.
+    // Ta bort ?from= så att animationen inte körs igen vid omladdning.
     history.replaceState(null, "", location.pathname + location.hash);
   } else {
     place(current);
@@ -276,133 +276,3 @@ $$("form[data-confirm]").forEach((form) => {
     place(current);
   });
 })();
-
-// ---------- Filnamn i uppladdningsrutan ----------
-$$("[data-file-input]").forEach((input) => {
-  input.addEventListener("change", () => {
-    const label = input.parentElement.querySelector("[data-file-label]");
-    if (label && input.files[0]) label.textContent = input.files[0].name;
-  });
-});
-
-// ---------- Kommandomenyn (Ctrl+K) ----------
-(function palette() {
-  const root = $("[data-palette]");
-  if (!root) return;
-  const input = $("[data-palette-input]", root);
-  const list = $("[data-palette-list]", root);
-  const actions = JSON.parse(list.dataset.actions);
-  let items = actions;
-  let loaded = false;
-  let shown = [];
-  let index = 0;
-
-  async function load() {
-    if (loaded) return;
-    loaded = true;
-    try {
-      const response = await fetch("/api/sok", { headers: { Accept: "application/json" } });
-      if (response.ok) items = [...(await response.json()).items, ...actions];
-    } catch (e) { /* menyn fungerar ändå med kommandona */ }
-    render();
-  }
-
-  function render() {
-    const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
-    shown = items
-      .filter((it) => words.every((w) => `${it.title} ${it.subtitle}`.toLowerCase().includes(w)))
-      .slice(0, 30);
-    index = Math.min(index, Math.max(0, shown.length - 1));
-    list.innerHTML = "";
-    if (!shown.length) {
-      const li = document.createElement("li");
-      li.className = "palette-empty";
-      li.textContent = "Inget matchar. Prova ett annat ord.";
-      list.appendChild(li);
-      return;
-    }
-    let group = null;
-    shown.forEach((it, i) => {
-      if (it.group !== group) {
-        group = it.group;
-        const g = document.createElement("li");
-        g.className = "palette-group";
-        g.setAttribute("role", "presentation");
-        g.textContent = group;
-        list.appendChild(g);
-      }
-      const li = document.createElement("li");
-      li.className = "palette-item";
-      li.id = `pal-${i}`;
-      li.setAttribute("role", "option");
-      li.setAttribute("aria-selected", String(i === index));
-      const strong = document.createElement("strong");
-      strong.textContent = it.title;
-      const span = document.createElement("span");
-      span.textContent = it.subtitle;
-      li.append(strong, span);
-      li.addEventListener("mousemove", () => select(i));
-      li.addEventListener("click", () => go(i));
-      list.appendChild(li);
-    });
-    input.setAttribute("aria-activedescendant", `pal-${index}`);
-  }
-
-  function select(i) {
-    index = i;
-    $$(".palette-item", list).forEach((li) => li.setAttribute("aria-selected", String(li.id === `pal-${i}`)));
-    input.setAttribute("aria-activedescendant", `pal-${i}`);
-    $(`#pal-${i}`, list)?.scrollIntoView({ block: "nearest" });
-  }
-
-  function go(i) {
-    if (shown[i]) window.location.href = shown[i].url;
-  }
-
-  function open() {
-    root.hidden = false;
-    input.value = "";
-    index = 0;
-    render();
-    input.focus();
-    load();
-  }
-
-  function close() { root.hidden = true; }
-
-  document.addEventListener("keydown", (event) => {
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-      event.preventDefault();
-      root.hidden ? open() : close();
-    } else if (!root.hidden && event.key === "Escape") {
-      close();
-    }
-  });
-  $$("[data-palette-open]").forEach((b) => b.addEventListener("click", open));
-  $$("[data-palette-close]", root).forEach((b) => b.addEventListener("click", close));
-  input.addEventListener("input", () => { index = 0; render(); });
-  input.addEventListener("keydown", (event) => {
-    if (event.key === "ArrowDown") { event.preventDefault(); select(Math.min(index + 1, shown.length - 1)); }
-    if (event.key === "ArrowUp") { event.preventDefault(); select(Math.max(index - 1, 0)); }
-    if (event.key === "Enter") { event.preventDefault(); go(index); }
-  });
-})();
-
-// ---------- Mobilapp: registrera service worker ----------
-if ("serviceWorker" in navigator && location.protocol === "https:") {
-  navigator.serviceWorker.register("/sw.js").catch(() => { /* appen fungerar ändå */ });
-}
-
-// ---------- Kopiera-knapp (kalenderlänken) ----------
-$$("[data-copy]").forEach((button) => {
-  button.addEventListener("click", async () => {
-    const field = $(button.dataset.copy);
-    try {
-      await navigator.clipboard.writeText(field.value);
-      toast("Länken är kopierad");
-    } catch (e) {
-      field.select();
-    }
-  });
-});
-$$("[data-select-on-focus]").forEach((field) => field.addEventListener("focus", () => field.select()));

@@ -6,14 +6,15 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Beroenden först – det lagret cachas så länge requirements.txt inte ändras
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Beroenden först – det lagret cachas så länge låsfilen inte ändras.
+# requirements.lock har exakta versioner av alla paket = samma bygge varje gång.
+COPY requirements.lock .
+RUN pip install --no-cache-dir -r requirements.lock
 
 COPY . .
 
-# Kör inte som root. /data/uploads används för filer när appen körs lokalt.
-RUN useradd --create-home appuser && mkdir -p /data/uploads && chown appuser /data/uploads
+# Kör inte som root
+RUN useradd --create-home appuser
 USER appuser
 
 # Versionen syns på /status. Pipelinen skickar in dem vid bygget.

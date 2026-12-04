@@ -25,7 +25,7 @@ class Telemetry:
 
     def init(self):
         if not os.environ.get("APPLICATIONINSIGHTS_CONNECTION_STRING"):
-            log.info("Application Insights är inte konfigurerat, ingen telemetri skickas")
+            log.info("Application Insights is not configured, no telemetry is sent")
             return
         try:
             from azure.monitor.opentelemetry import configure_azure_monitor
@@ -34,9 +34,9 @@ class Telemetry:
             configure_azure_monitor()
             self._meter = metrics.get_meter("sparet")
             self.enabled = True
-            log.info("OpenTelemetry skickar till Application Insights")
+            log.info("OpenTelemetry is sending to Application Insights")
         except Exception:  # noqa: BLE001 – telemetri får aldrig stoppa appen
-            log.exception("Kunde inte starta OpenTelemetry")
+            log.exception("Could not start OpenTelemetry")
 
     def count(self, name, attributes=None, description=""):
         """Räknar upp ett mätvärde, t.ex. count('applications_created')."""
@@ -48,7 +48,7 @@ class Telemetry:
         try:
             self._counters[name].add(1, attributes or {})
         except Exception:  # noqa: BLE001
-            log.exception("Kunde inte skicka mätvärdet %s", name)
+            log.exception("Could not send the metric %s", name)
 
 
 telemetry = Telemetry()
