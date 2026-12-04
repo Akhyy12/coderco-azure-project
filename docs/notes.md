@@ -156,3 +156,39 @@
 - Testlarm (Metric alert, statisk) kom fram som mejl ✅
 
 ![Availability test](images/13-availability-test.png)
+
+
+## Steg 18: Städning
+- Tog bort projekt 1 (gamla terraform/main.tf) och resurserna i Azure
+- Problem: terraform destroy tog bara bort 1 resurs, för RG, ACR och miljön var data-block
+- Lösning: az group delete på resursgruppen
+- Lärdom: det Terraform ska äga och kunna radera måste vara resource, inte data
+
+## Steg 19: Spåret, egen app
+- Bytte exempelappen mot Spåret: en tavla för jobbansökningar (Flask, PostgreSQL, Unleash)
+- Egen databas jobtracker på samma server som unleash, migreringar körs av migrate.py innan Gunicorn startar
+- Demoläge: varje besökare får en egen sandlåda med exempeldata som raderas efter 24 h
+- /status och /status.json visar databas, Unleash, version (commit-SHA) och flaggor
+- Fyra flaggor: show-statistics, follow-up-reminder, csv-export, maintenance-mode (kill switch)
+- Förenklade appen till slut: tog bort kontakter, uppladdningar och inställningar. Hellre en liten app som funkar
+- Bytte allt till engelska, låste paketversioner (requirements.lock), min_replicas = 1 mot kallstarter
+- Problem: pushade appen innan terraform apply → nya revisionen kraschade (ingen databas),
+  Container Apps behöll den gamla. Pipelinen var grön men sajten visade gamla appen
+- Lösning: terraform apply, sen körde jag om pipelinen (workflow_dispatch)
+- Lärdom: infra först, sen kod
+
+## Steg 20: Eget lösenord i Key Vault
+- Lösenordet skapas av Terraform, men jag ville sätta ett eget
+- lifecycle ignore_changes = [value] på secreten, annars skriver Terraform över mitt lösenord
+- zsh: read -s "PW?Nytt lösenord: " (bash-syntaxen read -p funkar inte i zsh)
+- az keyvault secret set, sen ny revision med --revision-suffix, annars läser appen inte in det nya värdet
+- Lärdom: Container Apps cachar Key Vault-hemligheter, en ny revision tvingar fram en omläsning
+
+## Steg 21: Kontroll av live-sajten efter deploy
+- Nytt jobb i pipelinen: "Check the live site"
+- Frågar /status.json tills den visar commit-SHA:n som just deployades och ok = true (max 5 min)
+- Fångar just felet från steg 19: grön pipeline men gammal version live
+- Tog bort min mejladress ur variables.tf (repot är publikt)
+
+![Pipeline med smoke test](images/16-pipeline-smoke-test.png)
+![Larmmejl](images/14-alert-email.png)

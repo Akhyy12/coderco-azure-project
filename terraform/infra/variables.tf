@@ -1,4 +1,4 @@
 variable "alert_email" {
-  description = "omer.tiftikci@outlook.com"
+  description = "Email address that receives the monitoring alerts"
   type        = string
 }
