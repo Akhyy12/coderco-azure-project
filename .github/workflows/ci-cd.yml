@@ -118,3 +118,24 @@ jobs:
             --name ${{ matrix.containerapp }} \
             --resource-group $RESOURCE_GROUP \
             --image $IMAGE
+
+  smoke-test:
+    name: Check the live site
+    needs: build-push-deploy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wait for the new version to be live
+        run: |
+          for i in $(seq 1 30); do
+            body=$(curl -fsS https://tm.omertiftikci.com/status.json || true)
+            commit=$(echo "$body" | jq -r '.version.commit // empty')
+            ok=$(echo "$body" | jq -r '.ok // empty')
+            echo "Attempt $i: commit=$commit ok=$ok"
+            if [ "$commit" = "${{ github.sha }}" ] && [ "$ok" = "true" ]; then
+              echo "The new version is live and healthy"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "The new version did not come up within 5 minutes"
+          exit 1
