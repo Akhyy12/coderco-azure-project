@@ -226,6 +226,12 @@ resource "azurerm_key_vault_secret" "sparet_app_password" {
   value        = random_password.sparet_app.result
   key_vault_id = azurerm_key_vault.main.id
   depends_on   = [azurerm_role_assignment.kv_me]
+
+  # Terraform skapar ett startlösenord, men jag kan byta det själv i Key Vault
+  # utan att nästa apply skriver över det.
+  lifecycle {
+    ignore_changes = [value]
+  }
 }
 
 resource "azurerm_key_vault_secret" "sparet_secret_key" {
