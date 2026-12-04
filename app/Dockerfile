@@ -18,7 +18,7 @@ RUN useradd --create-home appuser
 USER appuser
 
 # Versionen syns på /status. Pipelinen skickar in dem vid bygget.
-ARG GIT_SHA=lokal
+ARG GIT_SHA=local
 ARG BUILD_TIME=
 ENV GIT_SHA=$GIT_SHA \
     BUILD_TIME=$BUILD_TIME

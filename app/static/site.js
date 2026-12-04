@@ -181,7 +181,7 @@ $$("[data-reveal]").forEach((el) => revealer.observe(el));
   try {
     const response = await fetch("/status.json", { headers: { Accept: "application/json" } });
     const data = await response.json();
-    const commit = data.version.commit !== "lokal" ? data.version.commit.slice(0, 7) : null;
+    const commit = data.version.commit !== "local" ? data.version.commit.slice(0, 7) : null;
     if (pill) {
       $("[data-live-text]", pill).textContent = data.ok
         ? (commit ? `Live on Azure, version ${commit}` : "Live, all systems operational")
