@@ -40,43 +40,7 @@ The demo button gives you your own sandbox with sample data, so you don't need a
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    user([User]) -->|HTTPS| dns[Azure DNS<br/>tm.omertiftikci.com]
-    dns --> afd[Azure Front Door<br/>managed TLS certificate]
-
-    subgraph rg[rg-unleash-app, North Europe]
-        subgraph vnet[VNet 10.0.0.0/16]
-            subgraph snetapps[snet-apps]
-                subgraph cae[Container Apps environment]
-                    flask[ca-flask<br/>Spåret, Flask + Gunicorn]
-                    unleash[ca-unleash<br/>Unleash server]
-                end
-            end
-            subgraph snetdb[snet-db]
-                pg[(PostgreSQL Flexible Server<br/>databases: jobtracker, unleash)]
-            end
-        end
-        kv[Key Vault<br/>passwords and tokens]
-        acr[Container Registry]
-        appi[Application Insights<br/>+ Log Analytics]
-        alerts[Availability test<br/>and alerts]
-    end
-
-    afd --> flask
-    flask -->|feature flags| unleash
-    flask --> pg
-    unleash --> pg
-    kv -.->|secret references| flask
-    kv -.->|secret references| unleash
-    acr -.->|image pull, managed identity| cae
-    flask -.->|telemetry| appi
-    alerts -.->|email| user
-
-    gh[GitHub Actions] -->|OIDC, no stored secrets| acr
-    gh -->|deploy new revision| cae
-    gh -->|smoke test| afd
-```
+![Architecture](docs/images/architecture.png)
 
 How a request travels: the browser hits Front Door, which terminates TLS with a certificate Azure manages, and forwards to the Flask container. Flask reads its data from PostgreSQL over the private network and asks Unleash which features are on. The database has no public endpoint at all, only a private DNS zone inside the VNet.
 
