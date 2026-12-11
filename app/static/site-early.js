@@ -1,2 +1,2 @@
-// Körs först: talar om för CSS att JavaScript finns, så att animationerna kan förbereda sig.
+// Runs first: tells the CSS that JavaScript is available, so the animations can get ready.
 document.documentElement.classList.add("js");

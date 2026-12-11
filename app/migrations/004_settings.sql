@@ -1,4 +1,4 @@
--- Version 4: inställningar per arbetsyta (veckomål och hemlig kalenderlänk).
+-- Version 4: settings per workspace (weekly goal and secret calendar link).
 
 CREATE TABLE settings (
     workspace       TEXT PRIMARY KEY,

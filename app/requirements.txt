@@ -1,6 +1,6 @@
-# Paketen appen använder direkt, med exakta versioner.
-# requirements.lock innehåller ALLA paket (även deras beroenden) och är det Docker installerar.
-# Uppdatera så här (från repo-roten): ändra en version här, och kör sedan
+# The packages the app uses directly, with exact versions.
+# requirements.lock holds ALL packages (their dependencies too) and is what Docker installs.
+# To update (from the repo root): change a version here, then run
 #   docker run --rm -v "$PWD/app:/app" -w /app python:3.12-slim \
 #     sh -c "pip install -q -r requirements.txt && pip freeze > requirements.lock"
 

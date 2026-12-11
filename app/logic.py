@@ -1,4 +1,4 @@
-"""Ren logik utan databas eller Flask – lätt att testa."""
+"""Pure logic with no database or Flask, so it is easy to test."""
 import csv
 import io
 import re
@@ -12,7 +12,7 @@ from db import FIELDS, INTERVIEW_KINDS, LABELS, STATIONS, STATUSES, WORK_MODES
 STOCKHOLM = ZoneInfo("Europe/Stockholm")
 FOLLOW_UP_AFTER_DAYS = 7
 
-# Förslag på nästa steg på detaljsidan. På tavlan kan man dra fritt.
+# Suggested next steps on the detail page. On the board you can drag freely.
 NEXT_MOVES = {
     "saved": ["applied"],
     "applied": ["interview", "rejected"],
@@ -32,7 +32,7 @@ def now():
     return datetime.now(timezone.utc)
 
 
-# ---------- Formulär ----------
+# ---------- Forms ----------
 
 def parse_tags(text):
     """'Azure, devops ,  Azure' -> ['azure', 'devops']"""
@@ -55,7 +55,7 @@ def _parse_date(value, field, errors):
 
 
 def clean_form(form):
-    """Tar emot formulärdata och returnerar (data, fel)."""
+    """Takes form data and returns (data, errors)."""
     data = {f: (form.get(f) or "").strip() for f in FIELDS}
     errors = {}
 
@@ -113,7 +113,7 @@ def valid_status(status):
 
 
 def position_between(before, after):
-    """Ny plats för ett kort som släpps mellan två andra (None = kolumnens kant)."""
+    """New position for a card dropped between two others (None = edge of the column)."""
     if before is None and after is None:
         return 1024.0
     if before is None:
@@ -123,10 +123,10 @@ def position_between(before, after):
     return (before + after) / 2
 
 
-# ---------- Tavlan ----------
+# ---------- Board ----------
 
 def needs_follow_up(application, at=None):
-    """Sökt, men ingenting har hänt på en vecka."""
+    """Applied, but nothing has happened for a week."""
     if application["status"] != "applied":
         return False
     last = application.get("last_activity_at") or application["updated_at"]
@@ -154,10 +154,10 @@ def group_by_status(applications):
     return columns
 
 
-# ---------- Detaljsidan ----------
+# ---------- Detail page ----------
 
 def journey_stops(events):
-    """Gör om statusbyten till linjens stationer: vilka är passerade och när."""
+    """Turns status changes into the line's stations: which were passed and when."""
     reached = {}
     for e in sorted(events, key=lambda e: e["created_at"]):
         if e["kind"] == "status":
@@ -169,17 +169,17 @@ def journey_stops(events):
     return stops, reached.get("rejected")
 
 
-# ---------- Statistik ----------
+# ---------- Statistics ----------
 
 def statistics(status_events, today=None):
-    """Siffrorna till översikten. Bygger på statusbytena i tidslinjen."""
+    """The numbers for the overview, based on the status changes in the timeline."""
     today = today or date.today()
     by_app = {}
     for row in status_events:
         by_app.setdefault(row["application_id"], {}).setdefault(row["status"], row["changed_at"])
 
-    # Hur långt varje ansökan har kommit längs linjen. En ansökan som nått
-    # Intervju har också passerat Sparad och Sökt, även om de stegen hoppades över.
+    # How far each application has got along the line. An application that reached
+    # Interview has also passed Saved and Applied, even if those steps were skipped.
     reached = {s: 0 for s in STATUSES}
     answer_days = []
     for first in by_app.values():
@@ -230,7 +230,7 @@ def statistics(status_events, today=None):
 # ---------- Export ----------
 
 def _cell(value):
-    """Skyddar mot CSV-injektion: en cell som börjar med = + - @ körs annars som formel i Excel."""
+    """Protects against CSV injection: a cell starting with = + - @ would otherwise run as a formula in Excel."""
     value = value or ""
     return "'" + value if value[:1] in ("=", "+", "-", "@") else value
 
@@ -255,7 +255,7 @@ def to_csv(applications):
             _cell(a.get("link")),
             _cell(a.get("notes")),
         ])
-    # BOM gör att Excel visar å, ä och ö rätt.
+    # The BOM makes Excel show å, ä and ö correctly.
     return "﻿" + out.getvalue()
 
 
@@ -286,7 +286,7 @@ def _event_lines(interview, host):
 
 
 def to_ics(interview, host):
-    """En kalenderfil (.ics) för en intervju. Öppnas i Outlook, Google eller Apple Kalender."""
+    """A calendar file (.ics) for an interview. Opens in Outlook, Google or Apple Calendar."""
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Sparet//SV"]
     lines += _event_lines(interview, host)
     lines.append("END:VCALENDAR")

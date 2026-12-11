@@ -7,7 +7,7 @@
   <p class="muted">Week {{ today.isocalendar().week }}, {{ today|short_date(year=True) }}</p>
 </header>
 
-{# Linjekartan: hur många ansökningar som nått varje station, och hur många som tog sig vidare. #}
+{# The line map: how many applications reached each station, and how many moved on. #}
 {% set reached = stats.reached if stats else counts %}
 <section class="line-map" aria-label="{{ 'How far the applications have come' if stats else 'Applications per station right now' }}">
   <ol class="line">

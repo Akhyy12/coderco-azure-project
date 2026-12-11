@@ -1,10 +1,10 @@
-"""Observability med OpenTelemetry.
+"""Observability with OpenTelemetry.
 
-När APPLICATIONINSIGHTS_CONNECTION_STRING finns (i Azure) skickar appen:
-  - spårning av varje request och databasfråga (hur lång tid tog vad?)
-  - loggar
-  - egna mätvärden, t.ex. hur många ansökningar som skapas och hur många demon som startas
-till Application Insights. Lokalt och i tester händer ingenting.
+When APPLICATIONINSIGHTS_CONNECTION_STRING is set (in Azure), the app sends:
+  - traces of every request and database query (what took how long?)
+  - logs
+  - custom metrics, e.g. how many applications are created and how many demos are started
+to Application Insights. Locally and in tests nothing happens.
 """
 import logging
 import os
@@ -35,11 +35,11 @@ class Telemetry:
             self._meter = metrics.get_meter("sparet")
             self.enabled = True
             log.info("OpenTelemetry is sending to Application Insights")
-        except Exception:  # noqa: BLE001 – telemetri får aldrig stoppa appen
+        except Exception:  # noqa: BLE001 - telemetry must never stop the app
             log.exception("Could not start OpenTelemetry")
 
     def count(self, name, attributes=None, description=""):
-        """Räknar upp ett mätvärde, t.ex. count('applications_created')."""
+        """Increments a metric, e.g. count('applications_created')."""
         if name not in self._counters:
             self._counters[name] = (
                 self._meter.create_counter(f"sparet.{name}", description=description)

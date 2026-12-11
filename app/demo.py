@@ -1,13 +1,13 @@
-"""Demo-sandlådan: exempeldata för den som klickar på "Prova demot".
+"""The demo sandbox: sample data for anyone who clicks "Try the demo".
 
-Varje besökare får en egen arbetsyta. Ingen ser någon annans demo,
-och ingen demo kan se din riktiga data ('owner').
+Each visitor gets their own workspace. Nobody sees anyone else's demo,
+and no demo can see your real data ('owner').
 """
 import secrets
 from datetime import date, timedelta
 
 DEMO_APPLICATIONS = [
-    # företag, roll, status, ort, arbetssätt, taggar, dagar sedan [skapad, sökt, intervju, svar]
+    # company, role, status, location, work mode, tags, days ago [created, applied, interview, reply]
     ("Nordlink Energi", "Cloud Engineer", "saved", "Västerås", "hybrid", ["azure", "terraform"], [2], 5),
     ("Kvarnby Logistik", "DevOps Engineer", "saved", "Malmö", "onsite", ["kubernetes"], [4], None),
     ("Fjällsjö Bank", "Platform Engineer", "applied", "Stockholm", "hybrid", ["azure", "devops"], [14, 12], None),
@@ -24,7 +24,7 @@ def new_workspace():
 
 
 def seed(conn, workspace):
-    """Fyller en ny arbetsyta med exempeldata. Körs i en transaktion av anroparen."""
+    """Fills a new workspace with sample data. The caller runs it inside a transaction."""
     today = date.today()
     ids = {}
     for pos, (company, role, status, location, mode, tags, days, deadline_in) in enumerate(DEMO_APPLICATIONS):

@@ -1,4 +1,4 @@
-"""Tester mot riktig PostgreSQL. Hoppas över om ingen databas finns."""
+"""Tests against a real PostgreSQL. Skipped if no database is available."""
 import re
 
 from flags import flags
@@ -147,7 +147,7 @@ def test_csv_export_follows_flag(client):
     assert r.mimetype == "text/csv"
 
 
-# ---------- produktsida, demo och status ----------
+# ---------- landing page, demo and status ----------
 
 def anon(app_module):
     c = app_module.app.test_client()
@@ -183,7 +183,7 @@ def test_demo_gets_its_own_sandbox(client, app_module):
     assert "Läntrafiken Data" in board
     assert "Min hemliga ansökan" not in board
     assert "You are trying a demo" in board
-    # Ägaren ser inte demodatan
+    # The owner does not see the demo data
     assert "Läntrafiken Data" not in client.get("/board").get_data(as_text=True)
 
 
@@ -224,6 +224,6 @@ def test_status_page_is_public(app_module, db_ready):
 def test_old_session_without_workspace_must_log_in_again(app_module, db_ready):
     c = app_module.app.test_client()
     with c.session_transaction() as s:
-        s["logged_in"] = True  # som en cookie från en äldre version
+        s["logged_in"] = True  # like a cookie from an older version
     r = c.get("/overview")
     assert r.status_code == 302 and "/login" in r.headers["Location"]

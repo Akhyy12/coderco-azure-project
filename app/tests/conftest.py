@@ -3,11 +3,11 @@ import sys
 
 import pytest
 
-# Appen läser de här när den importeras, så de måste sättas först.
+# The app reads these on import, so they must be set first.
 os.environ.setdefault("SECRET_KEY", "test-secret")
 os.environ.setdefault("APP_PASSWORD", "test-password")
 os.environ.setdefault("COOKIE_SECURE", "false")
-os.environ.pop("UNLEASH_URL", None)  # inga riktiga flaggor i tester
+os.environ.pop("UNLEASH_URL", None)  # no real flags in tests
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
@@ -27,7 +27,7 @@ def app_module():
 @pytest.fixture
 def db_ready(app_module):
     if not HAS_DB:
-        pytest.skip("DATABASE_HOST saknas – kör med en PostgreSQL (CI gör det)")
+        pytest.skip("DATABASE_HOST is not set, run with a PostgreSQL (CI does)")
     import db
 
     db.migrate(log=lambda *_: None)
@@ -39,7 +39,7 @@ def db_ready(app_module):
 @pytest.fixture
 def client(app_module, db_ready):
     client = app_module.app.test_client()
-    client.get("/login")  # ger en CSRF-token i sessionen
+    client.get("/login")  # puts a CSRF token in the session
     with client.session_transaction() as s:
         token = s["csrf"]
     client.post("/login", data={"password": "test-password", "csrf": token})

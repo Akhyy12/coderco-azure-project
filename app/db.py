@@ -1,11 +1,11 @@
-"""Allt som pratar med PostgreSQL ligger här.
+"""Everything that talks to PostgreSQL lives here.
 
-Tabeller (se migrations/):
-  applications  – en rad per ansökan (ett kort på tavlan)
-  events        – tidslinjen: skapad, statusbyten, anteckningar, intervjuer
-  interviews    – inbokade intervjuer
+Tables (see migrations/):
+  applications  - one row per application (one card on the board)
+  events        - the timeline: created, status changes, notes, interviews
+  interviews    - booked interviews
 
-Varje ansökan tillhör en arbetsyta: 'owner' (din data) eller 'demo-…' (en demo-besökare).
+Every application belongs to a workspace: 'owner' (your data) or 'demo-…' (a demo visitor).
 """
 import os
 import time
@@ -15,7 +15,7 @@ import psycopg
 from flask import g
 from psycopg.rows import dict_row
 
-# Stationerna i den ordning de ligger på linjen. "rejected" är ett sidospår.
+# The stations in line order. "rejected" is a side track.
 STATIONS = ["saved", "applied", "interview", "offer"]
 STATUSES = STATIONS + ["rejected"]
 LABELS = {
@@ -38,7 +38,7 @@ MIGRATIONS_DIR = Path(__file__).parent / "migrations"
 
 
 def connect():
-    """Öppnar en ny anslutning med samma miljövariabler som Unleash använder."""
+    """Opens a new connection with the same environment variables Unleash uses."""
     return psycopg.connect(
         host=os.environ["DATABASE_HOST"],
         dbname=os.environ.get("DATABASE_NAME", "jobtracker"),
@@ -47,14 +47,14 @@ def connect():
         sslmode="require" if os.environ.get("DATABASE_SSL") == "true" else "prefer",
         connect_timeout=5,
         row_factory=dict_row,
-        # autocommit: varje SELECT är klar direkt. När flera ändringar måste
-        # hänga ihop använder vi conn.transaction() (allt eller inget).
+        # autocommit: every SELECT finishes at once. When several changes must
+        # go together we use conn.transaction() (all or nothing).
         autocommit=True,
     )
 
 
 def get_conn():
-    """En anslutning per request, sparad i Flasks g-objekt."""
+    """One connection per request, kept in Flask's g object."""
     if "db" not in g:
         g.db = connect()
     return g.db
@@ -67,7 +67,7 @@ def close_conn(_exc=None):
 
 
 def ws():
-    """Arbetsytan för den inloggade: 'owner' för dig, 'demo-…' för en demo-besökare."""
+    """The logged-in workspace: 'owner' for you, 'demo-…' for a demo visitor."""
     return g.workspace
 
 
@@ -76,13 +76,13 @@ def ping():
         conn.execute("SELECT 1")
 
 
-# ---------- Migrationer ----------
+# ---------- Migrations ----------
 
 def migrate(log=print):
-    """Kör de SQL-filer i migrations/ som inte har körts än, i nummerordning.
+    """Runs the SQL files in migrations/ that have not run yet, in number order.
 
-    Varje fil körs i en egen transaktion: går något fel blir ingenting halvgjort.
-    Advisory lock gör att två repliker som startar samtidigt inte krockar.
+    Each file runs in its own transaction: if something fails, nothing is half done.
+    An advisory lock stops two replicas that start at the same time from clashing.
     """
     with connect() as conn:
         conn.execute("SELECT pg_advisory_lock(4242)")
@@ -104,7 +104,7 @@ def migrate(log=print):
             conn.execute("SELECT pg_advisory_unlock(4242)")
 
 
-# ---------- Ansökningar ----------
+# ---------- Applications ----------
 
 BOARD_SQL = """
     SELECT a.*,
@@ -184,7 +184,7 @@ def update_application(app_id, data):
 
 
 def move_application(app_id, status, position=None):
-    """Flyttar ett kort: ny kolumn och/eller ny plats i kolumnen."""
+    """Moves a card: new column and/or new position in the column."""
     conn = get_conn()
     with conn.transaction():
         current = conn.execute(
@@ -212,7 +212,7 @@ def delete_application(app_id):
     get_conn().execute("DELETE FROM applications WHERE id = %s AND workspace = %s", [app_id, ws()])
 
 
-# ---------- Tidslinje ----------
+# ---------- Timeline ----------
 
 def add_event(app_id, kind, status=None, body=None, conn=None):
     (conn or get_conn()).execute(
@@ -230,7 +230,7 @@ def events_for(app_id):
 
 
 def status_events():
-    """Alla statusbyten, används av statistiken."""
+    """All status changes, used by the statistics."""
     return get_conn().execute(
         "SELECT e.application_id, e.status, e.created_at AS changed_at"
         "  FROM events e JOIN applications a ON a.id = e.application_id"
@@ -240,7 +240,7 @@ def status_events():
     ).fetchall()
 
 
-# ---------- Intervjuer ----------
+# ---------- Interviews ----------
 
 INTERVIEW_SQL = """
     SELECT i.*, a.company, a.role, a.status AS application_status
@@ -287,7 +287,7 @@ def get_interview(interview_id):
 
 
 def save_outcome(interview_id, outcome):
-    # get_interview() har redan kollat att intervjun tillhör rätt arbetsyta.
+    # get_interview() has already checked the interview belongs to the right workspace.
     get_conn().execute("UPDATE interviews SET outcome = %s WHERE id = %s", [outcome, interview_id])
 
 
@@ -295,10 +295,10 @@ def delete_interview(interview_id):
     get_conn().execute("DELETE FROM interviews WHERE id = %s", [interview_id])
 
 
-# ---------- Demo och drift ----------
+# ---------- Demo and operations ----------
 
 def delete_old_demos(conn, hours=24):
-    """Tar bort demo-sandlådor äldre än ett dygn. Intervjuer och tidslinje försvinner med dem."""
+    """Deletes demo sandboxes older than a day. Their interviews and timeline go with them."""
     conn.execute(
         "DELETE FROM applications WHERE workspace LIKE 'demo-%%' AND created_at < now() - make_interval(hours => %s)",
         [hours],
@@ -306,7 +306,7 @@ def delete_old_demos(conn, hours=24):
 
 
 def status_info():
-    """Siffror till /status. Inga personuppgifter, bara driftdata."""
+    """Numbers for /status. No personal data, only operational data."""
     conn = get_conn()
     started = time.perf_counter()
     conn.execute("SELECT 1")

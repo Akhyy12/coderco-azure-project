@@ -1,4 +1,4 @@
-{# Ett kort på tavlan. Används av board.html. #}
+{# One card on the board. Used by board.html. #}
 <li class="card" data-id="{{ a.id }}" data-position="{{ a.position }}"
     data-search="{{ (a.company ~ ' ' ~ a.role ~ ' ' ~ (a.location or '') ~ ' ' ~ (a.contact or '') ~ ' ' ~ a.tags|join(' '))|lower }}"
     data-tags="{{ a.tags|join(',') }}" data-mode="{{ a.work_mode or '' }}">

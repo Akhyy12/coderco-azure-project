@@ -1,194 +1,136 @@
-![Unleash health](images/01-unleash-health.png)
-![Feature flag](images/02-feature-flag.png)
+# Build notes
+
+My notes from building the project, in the order I did things. Some early choices changed later, and I mention it when they did.
+
+## 1. Running it locally
+
+I started with Docker Compose: Unleash, PostgreSQL and a small sample Flask app.
+
+- Unleash uses a pinned version, `unleash-server:7`, and runs as the `node` user instead of root.
+- Unleash has a health check on `/health`.
+
+![Unleash health check](images/01-unleash-health.png)
 ![Containers running](images/03-containers-running.png)
-![Flask logs](images/04-flask-logs-before.png)
 
-## Steg 4
-- Bygger på unleashorg/unleash-server:7 (låst version)
-- Kollade med whoami: körs som node, inte root. Satte USER node tydligt
-- Hälsokoll mot /health med wget (kollade först att wget finns)
-- Compose använder nu build: ./unleash istället för färdig image
+## 2. Connecting Flask to Unleash
 
-## Steg 5: Flask kopplad till Unleash
-- Flaggan show-task-priority styr om uppgifter får prioritet
-- Problem: prioritet visades aldrig, appen syntes inte i Unleash, inga fel i loggarna
-- Felsökning, ett steg i taget:
-  - Slog på loggning i Flask (logging.basicConfig), biblioteket var tyst
-  - Testade nätverket inifrån Flask: /health svarade GOOD
-  - Testade nyckeln med ett anrop mot /api/client/features: fungerade
-  - Testade biblioteket ensamt i containern: True
-  - Slutsats: felet låg i appens kod
-- Orsak: raden unleash.initialize_client() saknades, klienten startade aldrig
-- Lösning: lade till raden, appen syns nu under Applications i Unleash
-- Test: samma curl-anrop ger priority med flaggan på, ingen priority med flaggan av
+I added a flag, `show-task-priority`, that decides if tasks get a priority.
+
+![The flag in Unleash](images/02-feature-flag.png)
+
+The priority never showed up and there were no errors. I checked the network, the API token and the Unleash library one by one, and they all worked. The problem was in my code: I had forgotten to call `unleash.initialize_client()`, so the client never started.
 
 ![Flag on](images/05-flag-on.png)
 ![Flag off](images/06-flag-off.png)
 
+I also moved from Flask's development server to Gunicorn, since the dev server isn't meant for production.
 
-## Steg 7: Budgetlarm
-- Budget på hela prenumerationen, med larm vid 50 %
-- Skapad manuellt i portalen, inte i Terraform, så att terraform destroy inte tar bort skyddsnätet
+![Flask dev server warning](images/04-flask-logs-before.png)
 
-## Steg 8: Terraform bootstrap
-- Delade Terraform i bootstrap/ (state-lagring, körs en gång) och infra/ (projektet)
-- Skapade resursgruppen med kod i stället för i portalen som i projekt 1
+## 3. Budget alert
 
-- Storage Account för state: TLS 1.2, inga publika filer, versionering påslagen
-- Container "tfstate" där infra sparar sin state
-- Referenser (azurerm_resource_group.main.name) i stället för hårdkodade namn
+A budget on the subscription with an alert at 50 %. I made it in the portal, not in Terraform, so `terraform destroy` can't remove it.
 
-- infra/provider.tf har backend "azurerm", state sparas som infra.tfstate i Azure
-- Backend-blocket kan inte använda referenser, eftersom det läses före allt annat
+## 4. Terraform bootstrap
 
-## Steg 9: Nätverk
-- VNet 10.0.0.0/16 med två subnät: snet-apps (Container Apps) och snet-db (PostgreSQL)
-- Delegering reserverar varje subnät för en tjänst
-- Referenser i stället för hårdkodade namn, så att Terraform skapar saker i rätt ordning
+- I split Terraform into `bootstrap/` (things that should never be deleted) and `infra/` (the project).
+- The Terraform state is stored in an Azure storage account with versioning turned on.
+- The backend block can't use variables or references, so the names are written out.
 
-## Steg 10: Databas och Key Vault
+## 5. Network
 
-### Vad jag byggde
-- PostgreSQL Flexible Server (v16, B1ms) i det privata subnätet snet-db, ingen publik åtkomst
-- Privat DNS-zon kopplad till VNet:et, så att apparna hittar databasen med namn i stället för IP
-- Databaslösenordet genereras av Terraform (random_password), ingen människa skriver det
-- Key Vault med RBAC (roller i stället för access policies). Lösenordet sparas som hemligheten db-password
-- Mig själv som "Key Vault Secrets Officer", så att Terraform får skriva hemligheten
+A virtual network with two subnets: `snet-apps` for Container Apps and `snet-db` for PostgreSQL.
 
-### Problem jag löste
-1. **Varning: enable_rbac_authorization deprecated**
-   - Upptäckte med `terraform validate` (VS Code visade bara rött)
-   - Lösning: bytte till det nya namnet `rbac_authorization_enabled`
-   - Lärdom: lita på `terraform validate`, inte på editorns färger
+## 6. Database and Key Vault
 
-2. **RegionalAllocationFailed**
-   - Azure hade slut på kapacitet för B1ms i Sweden Central
-   - Lösning: bytte region till North Europe, en enda rad tack vare referenser
+- PostgreSQL Flexible Server in the private subnet, with no public access, and a private DNS zone so the apps can find it by name.
+- Terraform generates the database password and stores it in Key Vault.
 
-3. **Resursgruppen gick inte att radera ("still contains Resources")**
-   - En DNS-zon låg kvar efter databasen som misslyckades
-   - Lösning: `prevent_deletion_if_contains_resources = false` i infra/provider.tf
-   - OK i dev (gruppen innehåller bara mina resurser), skulle behållas i produktion
+Problems:
+- `terraform validate` warned that `enable_rbac_authorization` is deprecated. I changed it to `rbac_authorization_enabled`.
+- Sweden Central had no capacity for the database size I picked, so I moved to North Europe.
+- Resources vanished right after being created, because Azure was still deleting an old resource group with the same name. I gave everything new names, cleaned up the state with `terraform state rm` and built again.
 
-4. **Resurser försvann direkt efter att de skapats ("Root object was present, but now absent")**
-   - Orsak: Azure raderade fortfarande en resursgrupp med samma namn i bakgrunden
-   - Följdfel: Azure och Terraform state blev osynkade ("already exists")
-   - Felsökning: `az group show` och `az postgres flexible-server show` för att se verkligt läge
-   - Lösning: nya namn (rg-unleash-app, psql-omer-unleash-ne, kv-omer-unleash-ne),
-     tömde state med `terraform state rm` och byggde om. 12 resurser skapades
-   - Lärdom: när Azure och state är osynkade är en ren omstart ofta snabbare än att lappa
+To save money I stop the database with `az postgres flexible-server stop`. Azure starts it again after 7 days.
 
-### Kostnad
-- Databasen kostar per timme. Vid kort paus: `az postgres flexible-server stop`
-  (bara lagring kostar, startar automatiskt efter 7 dagar). Vid längre paus: `terraform destroy`
+## 7. Container registry
 
+I created the registry with Terraform, with the admin user turned off, and pushed the first images. Since Azure runs on amd64, I built them with `--platform linux/amd64`.
 
-## Steg 11: ACR och images
-- Ny ACR (acrunleashdev) skapad med Terraform, admin_enabled = false (inga lösenord)
-- Byggde och pushade unleash:v1 och flask:v1 med --platform linux/amd64
-- Problem: "path not found", stod i terraform/infra i stället för repots rot
+## 8. Unleash on Container Apps
 
-## Steg 12: Unleash i Azure Container Apps
-- Container App med image från ACR, hämtad med Managed Identity (AcrPull)
-- Hemligheter hämtas från Key Vault med Managed Identity (Key Vault Secrets User), least privilege
-- DATABASE_SSL = true (Azure kräver krypterad anslutning)
-- Inget standardlösenord: UNLEASH_DEFAULT_ADMIN_PASSWORD genereras av Terraform
-- API-nyckeln för Flask skapas automatiskt med INIT_BACKEND_API_TOKENS
-- Liveness och readiness probes mot /health
-- Resultat: {"health":"GOOD"} live över HTTPS
+- The app pulls its image and reads its secrets with a managed identity that only has the roles it needs.
+- The connection to the database uses SSL, which Azure requires.
 
+![Unleash health in Azure](images/07.health-good.png)
 
-- Problem: UNLEASH_DEFAULT_ADMIN_PASSWORD fick ingen effekt, admin skapades med unleash4all
-- Åtgärd: bytte admin-lösenordet direkt i Unleash UI (appen är publik på internet)
-- Att undersöka: varför variabeln inte användes
-- Lärdom: kontrollera alltid att standardlösenord faktiskt är bytta, lita inte bara på konfigurationen
+I tried to set the Unleash admin password from Key Vault, but it had no effect and Unleash kept its default password. I changed it by hand in the Unleash UI and later removed the setting.
 
+## 9. Flask on Container Apps
 
-## Steg 13: Flask i Azure
-- Container App ca-flask med image från ACR
-- UNLEASH_URL är en referens till Unleash-appens adress
-- API-nyckeln skapas av Terraform, sparas i Key Vault, används av både Unleash och Flask
-  (verifierad med curl mot /api/client/features → 200)
-- max_replicas = 1 eftersom appen sparar uppgifter i minnet (samma skäl som en Gunicorn-worker)
-- min_replicas = 0, skalar ner när ingen använder den (kallstart vid första anropet)
-- Resultat: flaggan styr appen live i Azure, priority syns med flaggan på och försvinner med den av
+The Flask app reads the Unleash address and token from Terraform and Key Vault. The flag works in Azure just like it did locally.
 
-## Steg 14: Domän
-- Köpte omertiftikci.com hos Namecheap (Domain Privacy på, inga tillägg)
-- DNS-zonen ligger i bootstrap, inte infra: namnservrarna måste vara stabila,
-  annars skulle varje terraform destroy kräva ändring hos registraren
-- Bytte namnservrar hos Namecheap till Azures fyra (Custom DNS)
-- Verifierade med nslookup mot 8.8.8.8: alla fyra namnservrar är azure-dns
+![Priority with the flag on](images/08.priority-on.png)
+![No priority with the flag off](images/09.priority-off.png)
 
-- TODO: skärmdump på https://tm.omertiftikci.com med hänglåset, efter att appens utseende har bytts
+## 10. Domain and HTTPS
 
-- Certifikatet tog en stund efter "Approved" (spridning till Front Doors servrar), fungerade sedan utan varning
-- Använde inte curl -k för att komma runt felet, väntade in rätt certifikat
+- I bought `omertiftikci.com` and pointed its name servers to Azure DNS.
+- The DNS zone lives in bootstrap, so the name servers never change.
+- Front Door serves `tm.omertiftikci.com` with a managed certificate. It took a while before the certificate worked, so I waited instead of skipping the check with `curl -k`.
 
+## 11. CI/CD
 
-- Trivy stoppade Unleash-imagen: 3 kritiska CVE:er i Unleash egna paket (node-tar m.fl.)
-- Testade v7 och v8 lokalt med Trivy: båda sårbara, ingen rättad version finns
-- Beslut: dokumenterat undantag i unleash/.trivyignore med motivering och utgångsdatum (exp:)
-- Flask skannas fortfarande utan undantag. fail-fast: false så att apparna inte stoppar varandra
+The pipeline tests, builds, scans with Trivy, pushes to the registry and deploys. GitHub logs in to Azure with OIDC, and images are tagged with the commit SHA.
 
+Problems:
+- The OIDC login failed because GitHub includes ID numbers in the subject. I updated the subject to match.
+- When the Unleash build failed, GitHub cancelled the Flask build too. I fixed it with `fail-fast: false`.
+- Trivy found three critical vulnerabilities in Unleash's own packages, and there was no fixed version. I added them to `unleash/.trivyignore` with a reason and an expiry date.
+- "Re-run jobs" uses the workflow file from the old commit, so I have to push again after changing the workflow.
 
-- "Re-run" kör om med workflow-filen från den GAMLA commiten.
-  Efter ändringar i workflow-filen: kontrollera att körningen hör till rätt commit.
+![First pipeline](images/12-cicd-pipeline.png)
 
+## 12. Monitoring
 
-## Steg 16: CI/CD med GitHub Actions
-- Pipeline: test (syntax + smoke test) → build → Trivy → push till ACR → deploy till Container Apps
-- OIDC: GitHub-identiteten ligger i bootstrap (stabilt client_id), AcrPush + Contributor på projektets resursgrupp
-- Images taggas med commit-SHA, så man vet exakt vilken kod som körs
-- Terraform ignorerar image-taggen (lifecycle ignore_changes): Terraform äger infran, pipelinen äger versionen
-- Problem 1: OIDC-subject saknade GitHubs ID-nummer → läste felet, uppdaterade subject
-- Problem 2: fail-fast avbröt Flask när Unleash föll → fail-fast: false
-- Problem 3: Trivy hittade 3 kritiska CVE:er i Unleash egna paket (v7 och v8) →
-  dokumenterat undantag i unleash/.trivyignore med utgångsdatum. Flask skannas utan undantag
-- Lärdom: "Re-run" använder workflow-filen från den gamla commiten
-
-![CI/CD pipeline](images/12-cicd-pipeline.png)
-
-
-- Verifierat: availability test 100 % (18/18 lyckade) från 3 platser
-- Problem: action group skickade inga mejl, e-postverifiering stod på "Väntar"
-- Lösning: bekräftade mejladressen via verifieringsmejlet från Azure
-- Testlarm (Metric alert, statisk) kom fram som mejl ✅
+An availability test checks the site every 15 minutes from three locations and sends an email if it fails. At first no emails came, because I hadn't confirmed the email address in Azure.
 
 ![Availability test](images/13-availability-test.png)
+![Test alert](images/14-alert-email.png)
 
+## 13. Cleanup
 
-## Steg 18: Städning
-- Tog bort projekt 1 (gamla terraform/main.tf) och resurserna i Azure
-- Problem: terraform destroy tog bara bort 1 resurs, för RG, ACR och miljön var data-block
-- Lösning: az group delete på resursgruppen
-- Lärdom: det Terraform ska äga och kunna radera måste vara resource, inte data
+`terraform destroy` only removed one resource, because the rest were `data` blocks that only read existing resources. I deleted the resource group with `az group delete`. Anything Terraform should manage has to be a `resource`.
 
-## Steg 19: Spåret, egen app
-- Bytte exempelappen mot Spåret: en tavla för jobbansökningar (Flask, PostgreSQL, Unleash)
-- Egen databas jobtracker på samma server som unleash, migreringar körs av migrate.py innan Gunicorn startar
-- Demoläge: varje besökare får en egen sandlåda med exempeldata som raderas efter 24 h
-- /status och /status.json visar databas, Unleash, version (commit-SHA) och flaggor
-- Fyra flaggor: show-statistics, follow-up-reminder, csv-export, maintenance-mode (kill switch)
-- Förenklade appen till slut: tog bort kontakter, uppladdningar och inställningar. Hellre en liten app som funkar
-- Bytte allt till engelska, låste paketversioner (requirements.lock), min_replicas = 1 mot kallstarter
-- Problem: pushade appen innan terraform apply → nya revisionen kraschade (ingen databas),
-  Container Apps behöll den gamla. Pipelinen var grön men sajten visade gamla appen
-- Lösning: terraform apply, sen körde jag om pipelinen (workflow_dispatch)
-- Lärdom: infra först, sen kod
+## 14. Spåret
 
-## Steg 20: Eget lösenord i Key Vault
-- Lösenordet skapas av Terraform, men jag ville sätta ett eget
-- lifecycle ignore_changes = [value] på secreten, annars skriver Terraform över mitt lösenord
-- zsh: read -s "PW?Nytt lösenord: " (bash-syntaxen read -p funkar inte i zsh)
-- az keyvault secret set, sen ny revision med --revision-suffix, annars läser appen inte in det nya värdet
-- Lärdom: Container Apps cachar Key Vault-hemligheter, en ny revision tvingar fram en omläsning
+I replaced the sample app with my own job application tracker.
 
-## Steg 21: Kontroll av live-sajten efter deploy
-- Nytt jobb i pipelinen: "Check the live site"
-- Frågar /status.json tills den visar commit-SHA:n som just deployades och ok = true (max 5 min)
-- Fångar just felet från steg 19: grön pipeline men gammal version live
-- Tog bort min mejladress ur variables.tf (repot är publikt)
+- It has its own database, `jobtracker`, on the same PostgreSQL server as Unleash.
+- New database migrations run before the app starts.
+- A demo mode gives every visitor their own sample data.
+- A status page shows the database, Unleash, the running version and the flags.
+- Four flags, including `maintenance-mode` as a kill switch.
 
-![Pipeline med smoke test](images/16-pipeline-smoke-test.png)
-![Larmmejl](images/14-alert-email.png)
+I pushed the new app before running `terraform apply`, so the new version crashed and the old one kept running. The pipeline was green anyway. Lesson: infrastructure first, then code.
+
+![Flags on the status page](images/15-flags-live.png)
+
+## 15. My own app password
+
+- Terraform creates the app password, but I wanted to choose my own.
+- `ignore_changes = [value]` stops Terraform from overwriting it.
+- After changing it in Key Vault I had to start a new revision, because Container Apps caches secrets.
+
+## 16. Checking the live site
+
+I added a last job to the pipeline that waits until the live site reports the new commit. That would have caught the problem in step 14.
+
+![Pipeline with the live site check](images/16-pipeline-smoke-test.png)
+
+## 17. Final cleanup
+
+- Split the Terraform in `infra/` into one file per area.
+- Translated all comments to English.
+- Removed settings that weren't used.
+- Rewrote the README so it's easy to run the project locally.

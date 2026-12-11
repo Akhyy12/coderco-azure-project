@@ -1,3 +1,3 @@
--- Körs bara första gången databasvolymen skapas.
--- Unleash använder databasen "unleash", appen får en egen.
+-- Runs only the first time the database volume is created.
+-- Unleash uses the "unleash" database, the app gets its own.
 CREATE DATABASE jobtracker;

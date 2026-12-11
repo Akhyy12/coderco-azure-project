@@ -1,4 +1,4 @@
-"""Tester av ren logik – behöver ingen databas."""
+"""Tests of pure logic, no database needed."""
 import io
 import json
 from datetime import date, datetime, timedelta, timezone
@@ -52,7 +52,7 @@ def test_bad_date_gives_error():
 def test_interview_form():
     data, errors = logic.clean_interview({"day": "2026-12-11", "time": "14:00", "kind": "video"})
     assert errors == {}
-    assert data["starts_at"].astimezone(timezone.utc).hour == 13  # vintertid: UTC+1
+    assert data["starts_at"].astimezone(timezone.utc).hour == 13  # winter time: UTC+1
     _, errors = logic.clean_interview({"day": "", "time": "", "kind": "dans"})
     assert set(errors) == {"when", "kind"}
 
@@ -96,7 +96,7 @@ def test_statistics():
     assert s["reached"]["interview"] == 1
     assert s["interview_rate"] == 33
     assert s["answer_rate"] == 67
-    assert s["median_answer_days"] == 6  # median av 8 och 4
+    assert s["median_answer_days"] == 6  # median of 8 and 4
     assert sum(w["n"] for w in s["per_week"]) == 3
 
 

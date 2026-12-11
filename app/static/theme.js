@@ -1,5 +1,5 @@
-// Körs först av allt: väljer tema. Mörkt som standard, som produktsidan,
-// men den som valt ljust med knappen får behålla det.
+// Runs before everything else: picks the theme. Dark by default, like the landing page,
+// but anyone who chose light with the button keeps it.
 (function () {
   var saved = null;
   try { saved = localStorage.getItem("theme"); } catch (e) {}

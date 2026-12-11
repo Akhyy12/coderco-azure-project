@@ -1,13 +1,13 @@
-# Undantag för Unleash-imagen (unleashorg/unleash-server:7).
+# Exceptions for the Unleash image (unleashorg/unleash-server:7).
 #
-# Sårbarheterna ligger i Unleash egna Node.js-paket (/unleash/node_modules),
-# inte i vår kod. Testat 2026-12-03: finns i både v7 och v8, ingen rättad
-# Unleash-version finns ännu. Flask-imagen skannas utan undantag.
+# The vulnerabilities are in Unleash's own Node.js packages (/unleash/node_modules),
+# not in our code. Tested 2026-12-03: present in both v7 and v8, no fixed
+# Unleash version exists yet. The Flask image is scanned with no exceptions.
 #
-# Undantagen slutar gälla automatiskt vid exp-datumet. Då stoppar Trivy
-# pipelinen igen och beslutet måste ses över: finns det en rättad version?
+# The exceptions expire automatically on the exp date. Trivy then stops
+# the pipeline again and the decision must be reviewed: is there a fixed version?
 
-# tar (node-tar 7.5.11): Denial of Service via crafted gzip bomb. Rättad i 7.5.19.
+# tar (node-tar 7.5.11): Denial of Service via crafted gzip bomb. Fixed in 7.5.19.
 CVE-2026-59873 exp:2027-03-01
 
 # IPv4-mapped IPv6 trust subnet

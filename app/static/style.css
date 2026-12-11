@@ -1,8 +1,8 @@
 /* Spåret
-   Färgerna kommer från skyltar och signaler, typsnittet Overpass bygger på
-   vägskyltstypsnittet Highway Gothic. Linjen med stationer är appens signatur. */
+   The colours come from road signs and signals; the Overpass typeface is based on
+   the road sign typeface Highway Gothic. The line with stations is the app's signature. */
 
-/* ---------- Färger: ljust tema ---------- */
+/* ---------- Colours: light theme ---------- */
 :root {
   --bg: #eef1f4;
   --surface: #ffffff;
@@ -40,7 +40,7 @@
   --page: 64rem;
 }
 
-/* ---------- Färger: mörkt tema ---------- */
+/* ---------- Colours: dark theme ---------- */
 :root[data-theme="dark"] {
   --bg: #0f151b;
   --surface: #172029;
@@ -73,7 +73,7 @@
   color-scheme: dark;
 }
 
-/* ---------- Grund ---------- */
+/* ---------- Base ---------- */
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 
@@ -107,7 +107,7 @@ a:hover { color: var(--blue-hover); }
   clip: rect(0 0 0 0); white-space: nowrap;
 }
 
-/* ---------- Toppen ---------- */
+/* ---------- Header ---------- */
 .topbar {
   position: sticky;
   top: 0;
@@ -179,7 +179,7 @@ a:hover { color: var(--blue-hover); }
 [data-theme="light"] .icon-sun,
 [data-theme="dark"] .icon-moon { display: none; }
 
-/* ---------- Sidor ---------- */
+/* ---------- Pages ---------- */
 .page { max-width: var(--page); margin: 0 auto; padding: 3rem 1.5rem 5rem; }
 .page-wide { max-width: none; padding: 2.25rem 1.5rem 3rem; }
 .board-head { margin-bottom: 1.5rem; }
@@ -204,7 +204,7 @@ a:hover { color: var(--blue-hover); }
 }
 .notice-warning { background: var(--yellow-soft); border-left-color: var(--yellow); }
 
-/* ---------- Knappar och kontroller ---------- */
+/* ---------- Buttons and controls ---------- */
 .button {
   display: inline-flex;
   align-items: center;
@@ -289,7 +289,7 @@ a:hover { color: var(--blue-hover); }
 .signal-wait::before { background: transparent; box-shadow: inset 0 0 0 2px currentColor; }
 .signal-deadline { color: var(--red); }
 
-/* ---------- Tavlan ---------- */
+/* ---------- Board ---------- */
 .board-toolbar {
   display: flex;
   align-items: center;
@@ -343,7 +343,7 @@ a:hover { color: var(--blue-hover); }
   scroll-snap-align: start;
 }
 
-/* Kolumnernas toppar bildar tillsammans en linje med en station per kolumn. */
+/* The column headers together form a line with one station per column. */
 .column-head {
   position: relative;
   display: flex;
@@ -437,7 +437,7 @@ a:hover { color: var(--blue-hover); }
 .column-rejected .card { opacity: 0.72; }
 .column-rejected .card:hover { opacity: 1; }
 
-/* Dra och släpp */
+/* Drag and drop */
 .card.is-placeholder {
   border: 2px dashed var(--border-strong);
   background: transparent;
@@ -496,7 +496,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 }
 .toast.is-error { background: var(--red); color: #fff; }
 
-/* ---------- Linjekartan (översikten) ---------- */
+/* ---------- Line map (overview) ---------- */
 .line-map { margin-bottom: 2.5rem; }
 .line {
   position: relative;
@@ -530,7 +530,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 .stop-offer .stop-dot     { border-color: var(--green); }
 .stop-count { margin-top: 0.75rem; font-size: clamp(2.25rem, 6vw, 3.5rem); font-weight: 900; line-height: 1; letter-spacing: -0.03em; }
 .stop-name { font-weight: 700; color: var(--text-2); }
-/* Andelen som tog sig vidare, placerad mitt på spåret mellan två stationer. */
+/* The share that moved on, placed mid-track between two stations. */
 .stop-rate {
   position: absolute;
   top: calc(1.5rem - 0.75rem);
@@ -547,7 +547,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 }
 .line-caption { margin-top: 1.25rem; color: var(--text-2); font-size: 0.875rem; text-align: center; }
 
-/* ---------- Paneler och listor ---------- */
+/* ---------- Panels and lists ---------- */
 .panel {
   margin-bottom: 1.25rem;
   padding: 1.5rem 1.6rem;
@@ -605,7 +605,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 .week-chart text { font-family: var(--font); text-anchor: middle; fill: var(--text-2); font-size: 13px; }
 .week-chart .bar-value { fill: var(--text); font-weight: 800; }
 
-/* ---------- Detaljsidan ---------- */
+/* ---------- Detail page ---------- */
 .detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 2.25rem; }
 .detail-role { margin-top: 0.6rem; font-size: 1.1875rem; color: var(--text-2); }
 
@@ -754,7 +754,7 @@ details[open] > summary::before { content: "–"; }
 .side-actions { display: flex; align-items: center; gap: 1.25rem; padding: 0 0.25rem; }
 .side-actions form { margin: 0; }
 
-/* ---------- Formulär ---------- */
+/* ---------- Forms ---------- */
 .form-page { max-width: 44rem; }
 .form-page h1 { margin-bottom: 1.75rem; }
 
@@ -812,7 +812,7 @@ textarea { resize: vertical; min-height: 6rem; line-height: 1.5; }
 
 .form-actions { display: flex; align-items: center; gap: 1.25rem; }
 
-/* ---------- Inloggning och fel ---------- */
+/* ---------- Login and errors ---------- */
 .is-login .page { display: grid; place-items: center; min-height: 100vh; padding-top: 0; }
 .login { width: min(24rem, 100%); text-align: center; }
 .login h1 { font-size: 2.5rem; }
@@ -840,7 +840,7 @@ textarea { resize: vertical; min-height: 6rem; line-height: 1.5; }
   text-align: center;
 }
 
-/* ---------- Mindre skärmar ---------- */
+/* ---------- Smaller screens ---------- */
 @media (max-width: 60rem) {
   .detail-grid { grid-template-columns: 1fr; }
   .detail-side { order: -1; }

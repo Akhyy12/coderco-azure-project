@@ -1,18 +1,18 @@
-// Spåret – allt som behöver JavaScript. Sidan fungerar utan, det här gör den bättre.
+// Spåret: everything that needs JavaScript. The page works without it; this makes it better.
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
-// ---------- Ljust/mörkt tema ----------
+// ---------- Light/dark theme ----------
 $$("[data-theme-toggle]").forEach((button) => {
   button.addEventListener("click", () => {
     const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = next;
-    try { localStorage.setItem("theme", next); } catch (e) { /* privat läge */ }
+    try { localStorage.setItem("theme", next); } catch (e) { /* private mode */ }
   });
 });
 
-// ---------- Liten notis längst ner ----------
+// ---------- Small toast at the bottom ----------
 const toastEl = $(".toast");
 let toastTimer;
 function toast(message, isError = false) {
@@ -24,14 +24,14 @@ function toast(message, isError = false) {
   toastTimer = setTimeout(() => { toastEl.hidden = true; }, isError ? 5000 : 2500);
 }
 
-// ---------- Fråga innan något tas bort ----------
+// ---------- Confirm before deleting ----------
 $$("form[data-confirm]").forEach((form) => {
   form.addEventListener("submit", (event) => {
     if (!window.confirm(form.dataset.confirm)) event.preventDefault();
   });
 });
 
-// ---------- Tavlan: sök och filter ----------
+// ---------- Board: search and filter ----------
 (function boardFilters() {
   const search = $("[data-board-search]");
   if (!search) return;
@@ -68,7 +68,7 @@ $$("form[data-confirm]").forEach((form) => {
       apply();
     });
   });
-  // "/" hoppar till sökrutan, som i många appar.
+  // "/" jumps to the search box, like in many apps.
   document.addEventListener("keydown", (event) => {
     if (event.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
       event.preventDefault();
@@ -77,13 +77,13 @@ $$("form[data-confirm]").forEach((form) => {
   });
 })();
 
-// ---------- Tavlan: dra och släpp ----------
+// ---------- Board: drag and drop ----------
 (function boardDrag() {
   const board = $("[data-board]");
   if (!board) return;
   const csrf = board.dataset.csrf;
-  let drag = null;       // pågående drag
-  let pending = null;    // nedtryckt men inte börjat dra än
+  let drag = null;       // drag in progress
+  let pending = null;    // pressed but not dragging yet
   let swallowClick = false;
 
   function cardPosition(card) {
@@ -131,7 +131,7 @@ $$("form[data-confirm]").forEach((form) => {
     ghost.style.left = `${event.clientX - drag.dx}px`;
     ghost.style.top = `${event.clientY - drag.dy}px`;
 
-    // Rulla tavlan i sidled när kortet dras nära kanten.
+    // Scroll the board sideways when a card is dragged near the edge.
     const box = board.getBoundingClientRect();
     if (event.clientX > box.right - 60) board.scrollLeft += 14;
     if (event.clientX < box.left + 60) board.scrollLeft -= 14;
@@ -192,7 +192,7 @@ $$("form[data-confirm]").forEach((form) => {
     const card = event.target.closest(".card");
     if (!card || event.button !== 0) return;
     pending = { card, x: event.clientX, y: event.clientY, touch: event.pointerType === "touch", ready: false };
-    // På mobilen börjar man dra genom att hålla inne kortet, annars rullar sidan som vanligt.
+    // On mobile you start dragging by holding the card, otherwise the page scrolls as usual.
     if (pending.touch) {
       pending.timer = setTimeout(() => {
         if (pending) { pending.ready = true; navigator.vibrate?.(15); start(event); }
@@ -209,7 +209,7 @@ $$("form[data-confirm]").forEach((form) => {
     start(event);
   });
 
-  // Stoppa sidan från att rulla medan ett kort dras med fingret.
+  // Stop the page scrolling while a card is dragged with a finger.
   window.addEventListener("touchmove", (event) => { if (drag) event.preventDefault(); }, { passive: false });
 
   const end = () => {
@@ -220,7 +220,7 @@ $$("form[data-confirm]").forEach((form) => {
   window.addEventListener("pointerup", end);
   window.addEventListener("pointercancel", end);
 
-  // Ett drag ska inte räknas som ett klick på kortet.
+  // A drag must not count as a click on the card.
   board.addEventListener("click", (event) => {
     if (swallowClick) { event.preventDefault(); event.stopPropagation(); }
   }, true);
@@ -228,7 +228,7 @@ $$("form[data-confirm]").forEach((form) => {
   board.addEventListener("contextmenu", (event) => { if (drag) event.preventDefault(); });
 })();
 
-// ---------- Detaljsidan: tåget på linjen ----------
+// ---------- Detail page: the train on the line ----------
 (function placeTrain() {
   const journey = $(".journey");
   const train = journey && $(".journey-train", journey);
@@ -238,7 +238,7 @@ $$("form[data-confirm]").forEach((form) => {
   const dots = $$(".journey-dot", journey);
   const stops = $$(".journey-stop", journey);
   const current = Number(journey.dataset.current);
-  // Spåret ritas från första stationen ansökan faktiskt passerade.
+  // The track is drawn from the first station the application actually passed.
   const first = Math.max(0, stops.findIndex((li) => li.classList.contains("is-reached")));
   const from = journey.dataset.from === "" ? null : Number(journey.dataset.from);
 
@@ -263,7 +263,7 @@ $$("form[data-confirm]").forEach((form) => {
       progress.classList.add("is-moving");
       place(current);
     }));
-    // Ta bort ?from= så att animationen inte körs igen vid omladdning.
+    // Remove ?from= so the animation does not replay on reload.
     history.replaceState(null, "", location.pathname + location.hash);
   } else {
     place(current);

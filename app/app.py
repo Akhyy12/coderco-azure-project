@@ -1,7 +1,7 @@
-"""Spåret – en jobbsöknings-tracker där varje ansökan åker längs en linje.
+"""Spåret: a job application tracker where every application travels along a line.
 
-Den här filen har routes, inloggning och säkerhet.
-Databasen ligger i db.py, ren logik i logic.py, feature flags i flags.py.
+This file holds the routes, login and security.
+Database code is in db.py, pure logic in logic.py, feature flags in flags.py.
 """
 import hmac
 import logging
@@ -27,7 +27,7 @@ from telemetry import telemetry
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("sparet")
 
-# Måste köras innan Flask-appen skapas, så att varje request spåras automatiskt.
+# Must run before the Flask app is created, so every request is traced automatically.
 telemetry.init()
 
 app = Flask(__name__)
@@ -35,7 +35,7 @@ app.config.update(
     SECRET_KEY=os.environ["SECRET_KEY"],
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
-    # Lokalt körs appen på http, i Azure alltid https.
+    # Locally the app runs on http, in Azure always on https.
     SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "true") == "true",
     PERMANENT_SESSION_LIFETIME=timedelta(days=30),
     MAX_CONTENT_LENGTH=64 * 1024,
@@ -47,19 +47,19 @@ flags.init_app(app)
 
 STARTED_AT = datetime.now(timezone.utc)
 VERSION = {
-    # Sätts av pipelinen när imagen byggs (docker build --build-arg GIT_SHA=...).
+    # Set by the pipeline when the image is built (docker build --build-arg GIT_SHA=...).
     "commit": os.environ.get("GIT_SHA", "local"),
     "built_at": os.environ.get("BUILD_TIME"),
-    # Sätts automatiskt av Azure Container Apps.
+    # Set automatically by Azure Container Apps.
     "revision": os.environ.get("CONTAINER_APP_REVISION"),
     "replica": os.environ.get("CONTAINER_APP_REPLICA_NAME") or platform.node(),
 }
 
-# Sidor som får visas utan inloggning.
+# Pages that can be shown without logging in.
 PUBLIC_ENDPOINTS = {"landing", "login", "demo_start", "status", "status_json", "health", "static"}
 
 
-# ---------- Säkerhet ----------
+# ---------- Security ----------
 
 def wants_json():
     return request.path.startswith("/api/")
@@ -67,8 +67,8 @@ def wants_json():
 
 @app.before_request
 def require_login():
-    # Inloggningar från innan arbetsytor fanns saknar "workspace". Logga ut dem
-    # så att de loggar in på nytt, annars hittar inga frågor någon data.
+    # Sessions from before workspaces existed have no "workspace". Log them out
+    # so they log in again, otherwise no query finds any data.
     if session.get("logged_in") and not session.get("workspace"):
         session.clear()
     g.workspace = session.get("workspace") if session.get("logged_in") else None
@@ -83,7 +83,7 @@ def require_login():
 
 @app.before_request
 def check_csrf():
-    """Varje formulär och fetch-anrop skickar med en hemlig token som måste matcha sessionen."""
+    """Every form and fetch call sends a secret token that must match the session."""
     if request.method != "POST":
         return None
     sent = request.form.get("csrf") or request.headers.get("X-CSRF-Token", "")
@@ -97,7 +97,7 @@ def check_csrf():
 
 @app.before_request
 def block_writes_in_maintenance():
-    """Kill switch: när maintenance-mode är på går det bara att läsa."""
+    """Kill switch: when maintenance-mode is on, the app is read-only."""
     if request.method == "POST" and request.endpoint not in ("login", "logout"):
         if flags.on("maintenance-mode"):
             if wants_json():
@@ -141,7 +141,7 @@ def template_globals():
     }
 
 
-# ---------- Datum på engelska (svensk tid) ----------
+# ---------- Dates in English (Swedish time) ----------
 
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -149,7 +149,7 @@ WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 @app.template_filter("short_date")
 def short_date(value, year=False):
-    """Dec 3, eller Dec 3, 2026 – oberoende av serverns språk."""
+    """Dec 3, or Dec 3, 2026, whatever the server locale is."""
     if not value:
         return ""
     if hasattr(value, "astimezone"):
@@ -160,7 +160,7 @@ def short_date(value, year=False):
 
 @app.template_filter("when")
 def when(value, weekday=True):
-    """Thu Dec 11, 14:00 i svensk tid."""
+    """Thu Dec 11, 14:00 in Swedish time."""
     local = value.astimezone(logic.STOCKHOLM)
     text = f"{MONTHS[local.month - 1]} {local.day}, {local:%H:%M}"
     return f"{WEEKDAYS[local.weekday()]} {text}" if weekday else text
@@ -180,7 +180,7 @@ def relative(value):
     return f"in {diff} days" if diff > 0 else f"{-diff} days ago"
 
 
-# ---------- Hjälpfunktioner ----------
+# ---------- Helpers ----------
 
 def find_or_404(app_id):
     application = db.get_application(app_id)
@@ -190,7 +190,7 @@ def find_or_404(app_id):
 
 
 def feature(name):
-    """Dekorator: routen finns bara när flaggan är på."""
+    """Decorator: the route only exists while the flag is on."""
     def wrap(view):
         @wraps(view)
         def inner(*args, **kwargs):
@@ -202,7 +202,7 @@ def feature(name):
 
 
 def sorted_interviews(app_id):
-    """Kommande intervjuer först (närmast överst), sedan tidigare (senast överst)."""
+    """Upcoming interviews first (soonest on top), then past ones (latest on top)."""
     items = db.interviews_for(app_id)
     now = logic.now()
     upcoming = [i for i in items if i["starts_at"] >= now]
@@ -211,7 +211,7 @@ def sorted_interviews(app_id):
 
 
 def decorate(applications):
-    """Lägger till sånt som tavlan visar men som inte ligger i databasen."""
+    """Adds what the board shows but the database does not store."""
     follow_up = flags.on("follow-up-reminder")
     for a in applications:
         a["follow_up"] = follow_up and logic.needs_follow_up(a)
@@ -220,7 +220,7 @@ def decorate(applications):
     return applications
 
 
-# ---------- Inloggning ----------
+# ---------- Login ----------
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
@@ -236,14 +236,14 @@ def login():
             session["workspace"] = "owner"
             session["csrf"] = secrets.token_urlsafe(32)
             target = request.args.get("next", "")
-            # Bara interna sökvägar, annars kan länken skicka dig till en annan sajt.
+            # Internal paths only, otherwise the link could send you to another site.
             if not target.startswith("/") or target.startswith("//"):
                 target = url_for("board")
             return redirect(target)
         telemetry.count("login_failed")
         log.warning("Failed login from %s",
                     request.headers.get("X-Forwarded-For", request.remote_addr))
-        time.sleep(1)  # gör det långsamt att gissa lösenord
+        time.sleep(1)  # makes guessing passwords slow
         error = "Wrong password."
     return render_template("login.html", error=error), (401 if error else 200)
 
@@ -255,7 +255,7 @@ def logout():
     return redirect(url_for("landing") if was_demo else url_for("login"))
 
 
-# ---------- Produktsidan och demo ----------
+# ---------- Landing page and demo ----------
 
 @app.get("/")
 def landing():
@@ -264,13 +264,13 @@ def landing():
     return render_template("landing.html")
 
 
-# Max antal demo-sandlådor per IP-adress och timme (enkelt skydd mot missbruk).
+# Max demo sandboxes per IP address per hour (simple protection against abuse).
 DEMO_LIMIT = 10
 _demo_starts = defaultdict(deque)
 
 
 def client_ip():
-    # Front Door skickar besökarens riktiga adress först i X-Forwarded-For.
+    # Front Door puts the visitor's real address first in X-Forwarded-For.
     return (request.headers.get("X-Forwarded-For") or request.remote_addr or "").split(",")[0].strip()
 
 
@@ -298,7 +298,7 @@ def demo_start():
     return redirect(url_for("board"))
 
 
-# ---------- Tavlan ----------
+# ---------- Board ----------
 
 @app.get("/board")
 def board():
@@ -313,7 +313,7 @@ def board():
 
 @app.post("/api/applications/<int:app_id>/move")
 def api_move(app_id):
-    """Anropas av tavlan när ett kort dras till en ny plats."""
+    """Called by the board when a card is dragged to a new place."""
     find_or_404(app_id)
     payload = request.get_json(silent=True) or {}
     status = payload.get("status")
@@ -331,7 +331,7 @@ def api_move(app_id):
     return jsonify(ok=True, moved=moved, position=position, counts=db.count_by_status())
 
 
-# ---------- Översikt ----------
+# ---------- Overview ----------
 
 @app.get("/overview")
 def overview():
@@ -348,7 +348,7 @@ def overview():
     )
 
 
-# ---------- Ansökningar ----------
+# ---------- Applications ----------
 
 @app.route("/new", methods=["GET", "POST"])
 def new():
@@ -432,7 +432,7 @@ def delete(app_id):
     return redirect(url_for("board"))
 
 
-# ---------- Intervjuer ----------
+# ---------- Interviews ----------
 
 @app.get("/interviews")
 def interviews():
@@ -457,7 +457,7 @@ def add_interview(app_id):
             interview_errors=errors, interview_form=request.form,
         ), 422
     db.create_interview(app_id, data)
-    # En inbokad intervju betyder att ansökan har kommit till stationen Intervju.
+    # A booked interview means the application has reached the Interview station.
     if application["status"] in ("saved", "applied"):
         db.move_application(app_id, "interview")
         flash("Interview scheduled and the application moved to Interview.", "ok")
@@ -533,7 +533,7 @@ def status_json():
     return jsonify(data), (200 if data["ok"] else 503)
 
 
-# ---------- Export och drift ----------
+# ---------- Export and operations ----------
 
 @app.get("/export.csv")
 @feature("csv-export")
@@ -549,7 +549,7 @@ def export_csv():
 
 @app.get("/health")
 def health():
-    """Används av Container Apps och Front Door. Kollar att databasen svarar."""
+    """Used by Container Apps and Front Door. Checks that the database responds."""
     try:
         db.ping()
     except Exception:  # noqa: BLE001

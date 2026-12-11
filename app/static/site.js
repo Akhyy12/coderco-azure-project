@@ -1,18 +1,18 @@
-// Spåret – rörelsen på produktsidan.
-// Allt här är utsmyckning: sidan går att läsa och använda utan JavaScript.
+// Spåret: motion on the landing page.
+// Everything here is decoration: the page can be read and used without JavaScript.
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// ---------- Menyn får en kant när man scrollat ----------
+// ---------- The menu gets a border once you have scrolled ----------
 const nav = $("[data-site-nav]");
 const onScrollNav = () => nav && nav.classList.toggle("is-scrolled", window.scrollY > 8);
 window.addEventListener("scroll", onScrollNav, { passive: true });
 onScrollNav();
 
-// ---------- Saker som glider fram när de kommer in i bild ----------
+// ---------- Things that slide in when they come into view ----------
 const revealer = new IntersectionObserver((entries) => {
   entries.forEach((entry) => {
     if (!entry.isIntersecting) return;
@@ -22,7 +22,7 @@ const revealer = new IntersectionObserver((entries) => {
 }, { rootMargin: "0px 0px -12% 0px" });
 $$("[data-reveal]").forEach((el) => revealer.observe(el));
 
-// ---------- Den levande tavlan i startsektionen ----------
+// ---------- The live board in the hero ----------
 (function liveBoard() {
   const root = $("[data-live-board]");
   if (!root || calm) return;
@@ -30,7 +30,7 @@ $$("[data-reveal]").forEach((el) => revealer.observe(el));
   const original = board.innerHTML;
   const LABELS = { saved: "Saved", applied: "Applied", interview: "Interview", offer: "Offer", rejected: "Rejected" };
 
-  // Manus: vilket kort som flyttas vart, och vad kortet visar efteråt.
+  // Script: which card moves where, and what the card shows afterwards.
   const script = [
     ["Fjällsjö Bank", "interview", ["interview", "Interview Mon 14:00"]],
     ["Nordlink Energi", "applied", null],
@@ -43,7 +43,7 @@ $$("[data-reveal]").forEach((el) => revealer.observe(el));
   let visible = true;
   new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; }).observe(root);
 
-  // Elementen hämtas på nytt varje gång, eftersom tavlan återställs mellan varven.
+  // Elements are looked up again each time, because the board resets between loops.
   const cursor = () => $("[data-mini-cursor]", board);
   const toastEl = () => $("[data-mini-toast]", board);
   const find = (name) => $$(".mini-card", board).find((c) => c.querySelector("strong").textContent === name);
@@ -65,7 +65,7 @@ $$("[data-reveal]").forEach((el) => revealer.observe(el));
     card.classList.add("is-lifted");
     await wait(180);
 
-    // FLIP: mät före, flytta i DOM:en, mät efter, animera skillnaden.
+    // FLIP: measure before, move in the DOM, measure after, animate the difference.
     const first = card.getBoundingClientRect();
     $(`[data-col="${to}"] .mini-cards`, board).prepend(card);
     const last = card.getBoundingClientRect();
@@ -113,7 +113,7 @@ $$("[data-reveal]").forEach((el) => revealer.observe(el));
   })();
 })();
 
-// ---------- Sticky scroll-berättelsen ----------
+// ---------- Sticky scroll story ----------
 (function story() {
   const grid = $("[data-story]");
   if (!grid) return;
@@ -133,7 +133,7 @@ $$("[data-reveal]").forEach((el) => revealer.observe(el));
   steps.forEach((s) => observer.observe(s));
 })();
 
-// ---------- Bilder som rör sig och tåget i pipelinen ----------
+// ---------- Moving images and the pipeline train ----------
 (function scrollEffects() {
   const parallax = $$("[data-parallax]");
   const pipeline = $("[data-pipeline]");
@@ -173,7 +173,7 @@ $$("[data-reveal]").forEach((el) => revealer.observe(el));
   update();
 })();
 
-// ---------- Live-status från /status.json ----------
+// ---------- Live status from /status.json ----------
 (async function liveStatus() {
   const pill = $("[data-live-status]");
   const link = $("[data-live-commit]");
@@ -193,5 +193,5 @@ $$("[data-reveal]").forEach((el) => revealer.observe(el));
         ? `All systems operational. Version ${commit} is running in production.`
         : "All systems operational. See version and flags live.";
     }
-  } catch (e) { /* länken fungerar ändå */ }
+  } catch (e) { /* the link still works */ }
 })();

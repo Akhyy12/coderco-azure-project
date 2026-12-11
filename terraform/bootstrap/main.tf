@@ -23,22 +23,22 @@ resource "azurerm_storage_container" "tfstate" {
   container_access_type = "private"
 }
 
-# DNS-zon för domänen. Ligger i bootstrap så att den aldrig rivs,
-# och namnservrarna hos Namecheap aldrig behöver ändras igen.
+# DNS zone for the domain. It lives in bootstrap so it is never destroyed
+# and the name servers at Namecheap never need changing again.
 resource "azurerm_dns_zone" "main" {
   name                = "omertiftikci.com"
   resource_group_name = azurerm_resource_group.main.name
 }
 
-# Identitet som GitHub Actions loggar in som (OIDC, inga lösenord).
-# Ligger i bootstrap så att client_id aldrig ändras när infra rivs.
+# Identity that GitHub Actions logs in as (OIDC, no passwords).
+# It lives in bootstrap so client_id never changes when infra is destroyed.
 resource "azurerm_user_assigned_identity" "github" {
   name                = "id-github-actions"
   resource_group_name = azurerm_resource_group.main.name
   location            = azurerm_resource_group.main.location
 }
 
-# Azure litar BARA på main-branchen i just ditt repo
+# Azure ONLY trusts the main branch of this exact repo
 resource "azurerm_federated_identity_credential" "github_main" {
   name                = "github-main"
   resource_group_name = azurerm_resource_group.main.name

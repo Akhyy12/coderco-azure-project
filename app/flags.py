@@ -1,27 +1,27 @@
 """Feature flags via Unleash.
 
-Om Unleash inte är konfigurerat (t.ex. i tester) är alla flaggor AV.
-Om Unleash inte svarar används senast kända värde (SDK:n cachar),
-och vid fel räknas flaggan som AV – appen ska aldrig krascha p.g.a. en flagga.
+If Unleash is not configured (e.g. in tests), every flag is OFF.
+If Unleash does not respond, the last known value is used (the SDK caches),
+and on errors the flag counts as OFF: the app must never crash because of a flag.
 """
 import logging
 import os
 
 log = logging.getLogger(__name__)
 
-# Alla flaggor appen känner till. Skapa dem med samma namn i Unleash.
+# Every flag the app knows about. Create them with the same names in Unleash.
 KNOWN_FLAGS = [
-    "show-statistics",     # grafer och nyckeltal på översikten
-    "follow-up-reminder",  # markerar ansökningar som väntat på svar länge
-    "csv-export",          # knapp för att ladda ner allt som CSV
-    "maintenance-mode",    # kill switch: stoppar alla ändringar
+    "show-statistics",     # charts and key figures on the overview
+    "follow-up-reminder",  # marks applications that have waited long for a reply
+    "csv-export",          # button to download everything as CSV
+    "maintenance-mode",    # kill switch: stops all changes
 ]
 
 
 class Flags:
     def __init__(self):
         self.client = None
-        self.overrides = {}  # används av testerna
+        self.overrides = {}  # used by the tests
 
     def init_app(self, app):
         url = os.environ.get("UNLEASH_URL")
@@ -32,10 +32,10 @@ class Flags:
 
         token = os.environ["UNLEASH_API_TOKEN"]
         try:
-            # Nyare versioner av SDK:n tar emot token som api_key
+            # Newer SDK versions take the token as api_key
             self.client = UnleashClient(url=url, app_name="sparet", api_key=token)
         except TypeError:
-            # Äldre versioner vill ha den som en Authorization-header
+            # Older versions want it as an Authorization header
             self.client = UnleashClient(
                 url=url, app_name="sparet", custom_headers={"Authorization": token}
             )
@@ -48,12 +48,12 @@ class Flags:
             return False
         try:
             return self.client.is_enabled(name)
-        except Exception:  # noqa: BLE001 – en flagga får aldrig fälla appen
+        except Exception:  # noqa: BLE001 - a flag must never take the app down
             log.exception("Could not read the flag %s", name)
             return False
 
     def snapshot(self):
-        """Alla flaggor på en gång, skickas in i mallarna."""
+        """All flags at once, passed into the templates."""
         return {name: self.on(name) for name in KNOWN_FLAGS}
 
 

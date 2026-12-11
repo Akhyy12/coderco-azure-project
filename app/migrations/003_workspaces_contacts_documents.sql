@@ -1,7 +1,7 @@
--- Version 3: arbetsytor (din data + demo-sandlådor), kontakter och dokument.
+-- Version 3: workspaces (your data + demo sandboxes), contacts and documents.
 
--- Varje rad tillhör en arbetsyta. 'owner' är din riktiga data.
--- Demo-besökare får en egen yta ('demo-<slumpat id>') som städas bort efter ett dygn.
+-- Every row belongs to a workspace. 'owner' is your real data.
+-- Demo visitors get their own workspace ('demo-<random id>'), cleaned up after a day.
 ALTER TABLE applications ADD COLUMN workspace TEXT NOT NULL DEFAULT 'owner';
 CREATE INDEX applications_workspace_idx ON applications (workspace, status, position);
 
@@ -26,8 +26,8 @@ CREATE TABLE application_contacts (
     PRIMARY KEY (application_id, contact_id)
 );
 
--- Dokument: själva filen ligger i Blob Storage (eller på disk lokalt),
--- databasen håller bara reda på vad som finns.
+-- Documents: the file itself lives in Blob Storage (or on disk locally),
+-- the database only keeps track of what exists.
 CREATE TABLE documents (
     id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     application_id  BIGINT NOT NULL REFERENCES applications(id) ON DELETE CASCADE,

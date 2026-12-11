@@ -1,5 +1,5 @@
--- Version 1: ansökningar och statusbyten.
--- IF NOT EXISTS gör att den går att köra på en databas där tabellerna redan finns.
+-- Version 1: applications and status changes.
+-- IF NOT EXISTS lets it run on a database where the tables already exist.
 
 CREATE TABLE IF NOT EXISTS applications (
     id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

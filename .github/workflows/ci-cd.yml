@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  id-token: write   # krävs för OIDC
+  id-token: write   # required for OIDC
   contents: read
 
 env:
@@ -22,7 +22,7 @@ jobs:
     name: Test Flask app
     runs-on: ubuntu-latest
 
-    # En riktig PostgreSQL bara för testerna. Försvinner när jobbet är klart.
+    # A real PostgreSQL just for the tests. It disappears when the job finishes.
     services:
       postgres:
         image: postgres:17
@@ -82,7 +82,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Log in to Azure (OIDC, inga lösenord)
+      - name: Log in to Azure (OIDC, no passwords)
         uses: azure/login@v2
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
