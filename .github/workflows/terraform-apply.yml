@@ -41,8 +41,11 @@ jobs:
 
       # The Container Apps need an image to start. On a fresh setup the registry
       # is empty, so create it first and push a first version of both images.
-      - name: Create the registry
-        run: terraform apply -input=false -auto-approve -target=module.registry
+      - name: Create the registry if it doesn't exist
+        run: |
+          if ! az acr show --name $ACR_NAME > /dev/null 2>&1; then
+            terraform apply -input=false -auto-approve -target=module.registry
+          fi
 
       - name: Push first images if missing
         working-directory: .
