@@ -38,11 +38,11 @@ class Telemetry:
         except Exception:  # noqa: BLE001 - telemetry must never stop the app
             log.exception("Could not start OpenTelemetry")
 
-    def count(self, name, attributes=None, description=""):
+    def count(self, name, attributes=None):
         """Increments a metric, e.g. count('applications_created')."""
         if name not in self._counters:
             self._counters[name] = (
-                self._meter.create_counter(f"sparet.{name}", description=description)
+                self._meter.create_counter(f"sparet.{name}")
                 if self._meter else _NoOpCounter()
             )
         try:

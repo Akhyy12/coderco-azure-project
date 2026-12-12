@@ -221,9 +221,9 @@ def test_status_page_is_public(app_module, db_ready):
     assert "maintenance-mode" in data["flags"]
 
 
-def test_old_session_without_workspace_must_log_in_again(app_module, db_ready):
+def test_session_without_workspace_must_log_in(app_module, db_ready):
     c = app_module.app.test_client()
     with c.session_transaction() as s:
-        s["logged_in"] = True  # like a cookie from an older version
+        s["logged_in"] = True
     r = c.get("/overview")
     assert r.status_code == 302 and "/login" in r.headers["Location"]

@@ -67,14 +67,10 @@ def wants_json():
 
 @app.before_request
 def require_login():
-    # Sessions from before workspaces existed have no "workspace". Log them out
-    # so they log in again, otherwise no query finds any data.
-    if session.get("logged_in") and not session.get("workspace"):
-        session.clear()
     g.workspace = session.get("workspace") if session.get("logged_in") else None
     if request.endpoint in PUBLIC_ENDPOINTS:
         return None
-    if not session.get("logged_in"):
+    if not g.workspace:
         if wants_json():
             return jsonify(error="You are logged out. Reload the page."), 401
         return redirect(url_for("login", next=request.path))
@@ -294,7 +290,7 @@ def demo_start():
     session["workspace"] = workspace
     session["csrf"] = secrets.token_urlsafe(32)
     log.info("New demo sandbox %s", workspace)
-    telemetry.count("demo_started", description="Antal startade demon")
+    telemetry.count("demo_started")
     return redirect(url_for("board"))
 
 

@@ -22,10 +22,13 @@ terraform {
 
 provider "azurerm" {
   features {
+    # Application Insights creates an alert rule of its own that Terraform doesn't
+    # know about. Without this, destroy can't delete the resource group.
     resource_group {
       prevent_deletion_if_contains_resources = false
     }
   }
 
+  # The providers are already registered on the subscription
   resource_provider_registrations = "none"
 }

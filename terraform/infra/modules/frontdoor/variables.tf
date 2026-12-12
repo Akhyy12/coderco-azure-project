@@ -18,6 +18,5 @@ variable "dns_zone_resource_group" {
 }
 
 variable "subdomain" {
-  type    = string
-  default = "tm"
+  type = string
 }
