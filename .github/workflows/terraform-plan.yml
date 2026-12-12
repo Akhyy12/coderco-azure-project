@@ -47,6 +47,8 @@ jobs:
       - uses: terraform-linters/setup-tflint@v4
 
       - name: Lint (tflint)
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # avoids GitHub's rate limit when the plugin is downloaded
         run: |
           tflint --init --config "$PWD/.tflint.hcl"
           tflint --recursive --config "$PWD/.tflint.hcl" --minimum-failure-severity=error
