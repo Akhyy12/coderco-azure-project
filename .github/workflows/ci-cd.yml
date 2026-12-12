@@ -63,7 +63,7 @@ jobs:
     name: Build, scan, push, deploy (${{ matrix.name }})
     needs: test
     runs-on: ubuntu-latest
-    strategy: 
+    strategy:
       fail-fast: false
       matrix:
         include:

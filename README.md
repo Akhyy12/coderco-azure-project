@@ -47,6 +47,8 @@ docker compose up --build
 - Spåret: http://localhost:3000 (log in with your `APP_PASSWORD`, or click "Try the demo")
 - Unleash: http://localhost:4242 (`admin` / `unleash4all`)
 
+The first time, log in to Unleash and create the four flags listed under [Feature flags](#feature-flags) in the `default` project, and turn them on in `development` (leave `maintenance-mode` off).
+
 Stop it with `docker compose down`. Add `-v` to also delete the database.
 
 ## Pipelines
@@ -133,3 +135,4 @@ The full build notes, with every problem I ran into, are in [docs/notes.md](docs
 - Only rebuild the image that changed
 - Add a staging environment and a manual approval before apply
 - Give the pipeline identity narrower permissions than Contributor on the subscription
+- Create the feature flags and the Unleash admin password automatically, so a rebuild needs no manual steps

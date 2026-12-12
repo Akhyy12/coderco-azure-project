@@ -145,3 +145,16 @@ I added a last job to the pipeline that waits until the live site reports the ne
 - On a fresh setup the registry is empty, but the apps need an image to start. The apply pipeline creates the registry first and pushes a first version of both images if they are missing.
 
 ![Terraform plan pipeline](images/pipeline-terraform-plan.png)
+
+## 19. Destroy and rebuild
+
+To test the pipelines I deleted everything with the destroy pipeline and built it again with apply and CI/CD.
+
+- Destroy took about 30 minutes, mostly Front Door and the database.
+- The first apply failed: `Please make sure that the originGroup is created successfully and at least one enabled origin is created`. The origin existed, but Azure wasn't done with it yet when Terraform created the route. Running apply again fixed it, since the state already had everything else.
+- The Key Vault was new, so I had to give myself the Key Vault Secrets Officer role again to read the app password.
+- Unleash got a new, empty database. I had to change the admin password and create the four flags again by hand. Next time I want that automated.
+- After the rebuild the `moved` blocks weren't needed anymore, so I removed `moved.tf`.
+
+![Terraform apply pipeline](images/pipeline-terraform-apply.png)
+![Terraform destroy pipeline](images/pipeline-terraform-destroy.png)
