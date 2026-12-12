@@ -1,6 +1,6 @@
 # Build notes
 
-My notes from building the project, in the order I did things. Some early choices changed later, and I mention it when they did.
+My notes from building the project, step by step: what I did, what went wrong and how I fixed it. To run the project yourself, see the [README](../README.md).
 
 ## 1. Running it locally
 
@@ -134,3 +134,14 @@ I added a last job to the pipeline that waits until the live site reports the ne
 - Translated all comments to English.
 - Removed settings that weren't used.
 - Rewrote the README so it's easy to run the project locally.
+
+## 18. Terraform modules and pipelines
+
+- I turned the files in `infra/` into modules: network, database, keyvault, registry, identity, container_apps, frontdoor and monitoring. `main.tf` now only connects them.
+- `moved` blocks tell Terraform that the resources only moved into modules, so nothing in Azure was rebuilt.
+- Three new pipelines: Terraform plan (format, validate, tflint, Checkov and plan), apply and destroy. Apply and destroy are started by hand, and destroy asks you to type "destroy".
+- The pipeline's permissions moved from infra to bootstrap. Otherwise the destroy pipeline would delete its own rights halfway through and fail.
+- Before, Terraform gave Key Vault access to whoever ran it. When the pipeline runs Terraform, that would have replaced my access, so it now keeps the first one with `ignore_changes`.
+- On a fresh setup the registry is empty, but the apps need an image to start. The apply pipeline creates the registry first and pushes a first version of both images if they are missing.
+
+![Terraform plan pipeline](images/pipeline-terraform-plan.png)

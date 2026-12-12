@@ -1,11 +1,13 @@
 # The Container Apps environment and the two apps: Unleash and Spåret (Flask).
+# Both apps run as the same managed identity, which pulls images from the
+# registry and reads secrets from Key Vault. No passwords are stored here.
 
 resource "azurerm_container_app_environment" "main" {
   name                       = "cae-unleash-dev"
-  resource_group_name        = azurerm_resource_group.main.name
-  location                   = azurerm_resource_group.main.location
-  log_analytics_workspace_id = azurerm_log_analytics_workspace.main.id
-  infrastructure_subnet_id   = azurerm_subnet.apps.id
+  resource_group_name        = var.resource_group_name
+  location                   = var.location
+  log_analytics_workspace_id = var.log_analytics_id
+  infrastructure_subnet_id   = var.subnet_id
 
   workload_profile {
     name                  = "Consumption"
@@ -15,30 +17,31 @@ resource "azurerm_container_app_environment" "main" {
 
 resource "azurerm_container_app" "unleash" {
   name                         = "ca-unleash"
-  resource_group_name          = azurerm_resource_group.main.name
+  resource_group_name          = var.resource_group_name
   container_app_environment_id = azurerm_container_app_environment.main.id
   revision_mode                = "Single"
   workload_profile_name        = "Consumption"
 
   identity {
     type         = "UserAssigned"
-    identity_ids = [azurerm_user_assigned_identity.apps.id]
+    identity_ids = [var.identity_id]
   }
 
   registry {
-    server   = azurerm_container_registry.main.login_server
-    identity = azurerm_user_assigned_identity.apps.id
+    server   = var.registry_server
+    identity = var.identity_id
   }
 
   secret {
     name                = "db-password"
-    key_vault_secret_id = azurerm_key_vault_secret.db_password.versionless_id
-    identity            = azurerm_user_assigned_identity.apps.id
+    key_vault_secret_id = var.db_password_secret_id
+    identity            = var.identity_id
   }
+
   secret {
     name                = "backend-token"
-    key_vault_secret_id = azurerm_key_vault_secret.unleash_backend_token.versionless_id
-    identity            = azurerm_user_assigned_identity.apps.id
+    key_vault_secret_id = var.unleash_token_secret_id
+    identity            = var.identity_id
   }
 
   template {
@@ -47,21 +50,21 @@ resource "azurerm_container_app" "unleash" {
 
     container {
       name   = "unleash"
-      image  = "${azurerm_container_registry.main.login_server}/unleash:v1"
+      image  = "${var.registry_server}/unleash:v1"
       cpu    = 0.5
       memory = "1Gi"
 
       env {
         name  = "DATABASE_HOST"
-        value = azurerm_postgresql_flexible_server.main.fqdn
+        value = var.db_host
       }
       env {
         name  = "DATABASE_NAME"
-        value = azurerm_postgresql_flexible_server_database.unleash.name
+        value = var.unleash_db_name
       }
       env {
         name  = "DATABASE_USERNAME"
-        value = azurerm_postgresql_flexible_server.main.administrator_login
+        value = var.db_username
       }
       env {
         name        = "DATABASE_PASSWORD"
@@ -91,9 +94,8 @@ resource "azurerm_container_app" "unleash" {
   }
 
   ingress {
-    external_enabled           = true
-    target_port                = 4242
-
+    external_enabled = true
+    target_port      = 4242
     traffic_weight {
       percentage      = 100
       latest_revision = true
@@ -104,63 +106,58 @@ resource "azurerm_container_app" "unleash" {
   lifecycle {
     ignore_changes = [template[0].container[0].image]
   }
-
-  depends_on = [
-    azurerm_role_assignment.acr_pull,
-    azurerm_role_assignment.kv_apps,
-  ]
 }
 
 resource "azurerm_container_app" "flask" {
   name                         = "ca-flask"
-  resource_group_name          = azurerm_resource_group.main.name
+  resource_group_name          = var.resource_group_name
   container_app_environment_id = azurerm_container_app_environment.main.id
   revision_mode                = "Single"
   workload_profile_name        = "Consumption"
 
   identity {
     type         = "UserAssigned"
-    identity_ids = [azurerm_user_assigned_identity.apps.id]
+    identity_ids = [var.identity_id]
   }
 
   registry {
-    server   = azurerm_container_registry.main.login_server
-    identity = azurerm_user_assigned_identity.apps.id
+    server   = var.registry_server
+    identity = var.identity_id
   }
 
   secret {
     name                = "unleash-token"
-    key_vault_secret_id = azurerm_key_vault_secret.unleash_backend_token.versionless_id
-    identity            = azurerm_user_assigned_identity.apps.id
+    key_vault_secret_id = var.unleash_token_secret_id
+    identity            = var.identity_id
   }
   secret {
     name                = "db-password"
-    key_vault_secret_id = azurerm_key_vault_secret.db_password.versionless_id
-    identity            = azurerm_user_assigned_identity.apps.id
+    key_vault_secret_id = var.db_password_secret_id
+    identity            = var.identity_id
   }
   secret {
     name                = "app-password"
-    key_vault_secret_id = azurerm_key_vault_secret.sparet_app_password.versionless_id
-    identity            = azurerm_user_assigned_identity.apps.id
+    key_vault_secret_id = var.app_password_secret_id
+    identity            = var.identity_id
   }
   secret {
     name                = "secret-key"
-    key_vault_secret_id = azurerm_key_vault_secret.sparet_secret_key.versionless_id
-    identity            = azurerm_user_assigned_identity.apps.id
+    key_vault_secret_id = var.secret_key_secret_id
+    identity            = var.identity_id
   }
   secret {
     name  = "appinsights"
-    value = azurerm_application_insights.main.connection_string
+    value = var.app_insights_connection_string
   }
 
   template {
-    # Always at least one running: no cold start when someone (e.g. a recruiter) opens the site.
+    # Always one running, so the first visitor doesn't wait for a cold start
     min_replicas = 1
     max_replicas = 1
 
     container {
       name   = "flask"
-      image  = "${azurerm_container_registry.main.login_server}/flask:v1"
+      image  = "${var.registry_server}/flask:v1"
       cpu    = 0.5
       memory = "1Gi"
 
@@ -172,19 +169,17 @@ resource "azurerm_container_app" "flask" {
         name        = "UNLEASH_API_TOKEN"
         secret_name = "unleash-token"
       }
-
-      # Database
       env {
         name  = "DATABASE_HOST"
-        value = azurerm_postgresql_flexible_server.main.fqdn
+        value = var.db_host
       }
       env {
         name  = "DATABASE_NAME"
-        value = azurerm_postgresql_flexible_server_database.sparet.name
+        value = var.sparet_db_name
       }
       env {
         name  = "DATABASE_USERNAME"
-        value = azurerm_postgresql_flexible_server.main.administrator_login
+        value = var.db_username
       }
       env {
         name        = "DATABASE_PASSWORD"
@@ -194,8 +189,6 @@ resource "azurerm_container_app" "flask" {
         name  = "DATABASE_SSL"
         value = "true"
       }
-
-      # Login
       env {
         name        = "APP_PASSWORD"
         secret_name = "app-password"
@@ -206,22 +199,21 @@ resource "azurerm_container_app" "flask" {
       }
       env {
         name  = "PUBLIC_URL"
-        value = "https://tm.omertiftikci.com"
+        value = var.public_url
       }
-
-      # Observability
       env {
         name        = "APPLICATIONINSIGHTS_CONNECTION_STRING"
         secret_name = "appinsights"
       }
 
-      # Is the process alive? (does not touch the database, so a paused database does not restart the app)
+      # Is the process alive? Doesn't touch the database, so a paused database
+      # doesn't make Azure restart the app.
       liveness_probe {
         transport = "HTTP"
         port      = 3000
         path      = "/static/theme.js"
       }
-      # Ready for traffic? (also checks the database)
+      # Ready for traffic? Also checks the database.
       readiness_probe {
         transport = "HTTP"
         port      = 3000
@@ -231,9 +223,8 @@ resource "azurerm_container_app" "flask" {
   }
 
   ingress {
-    external_enabled           = true
-    target_port                = 3000
-
+    external_enabled = true
+    target_port      = 3000
     traffic_weight {
       percentage      = 100
       latest_revision = true
@@ -244,9 +235,4 @@ resource "azurerm_container_app" "flask" {
   lifecycle {
     ignore_changes = [template[0].container[0].image]
   }
-
-  depends_on = [
-    azurerm_role_assignment.acr_pull,
-    azurerm_role_assignment.kv_apps,
-  ]
 }

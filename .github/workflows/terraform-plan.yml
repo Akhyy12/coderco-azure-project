@@ -1,0 +1,64 @@
+name: Terraform plan
+
+# Checks the Terraform code and shows what would change. Changes nothing in Azure.
+on:
+  pull_request:
+    paths: ["terraform/**"]
+  push:
+    branches: [main]
+    paths: ["terraform/**"]
+  workflow_dispatch:
+
+permissions:
+  id-token: write # required for OIDC
+  contents: read
+
+concurrency: terraform
+
+env:
+  ARM_USE_OIDC: true
+  ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+  ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+jobs:
+  plan:
+    name: Validate, lint, scan and plan
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+
+      - name: Format check
+        run: terraform fmt -check -recursive
+
+      - name: Init
+        working-directory: terraform/infra
+        run: terraform init -input=false
+
+      - name: Validate
+        working-directory: terraform/infra
+        run: terraform validate
+
+      - uses: terraform-linters/setup-tflint@v4
+
+      - name: Lint (tflint)
+        run: |
+          tflint --init --config "$PWD/.tflint.hcl"
+          tflint --recursive --config "$PWD/.tflint.hcl" --minimum-failure-severity=error
+
+      - name: Security scan (Checkov)
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: terraform
+          framework: terraform
+          quiet: true
+          soft_fail: true # report the findings, but don't fail the pipeline
+
+      - name: Plan
+        working-directory: terraform/infra
+        run: terraform plan -input=false

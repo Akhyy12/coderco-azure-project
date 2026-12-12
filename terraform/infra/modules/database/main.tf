@@ -7,24 +7,25 @@ resource "random_password" "db" {
   override_special = "!#%*-_=+"
 }
 
+# Lets the apps find the database by name inside the network
 resource "azurerm_private_dns_zone" "postgres" {
   name                = "unleash.postgres.database.azure.com"
-  resource_group_name = azurerm_resource_group.main.name
+  resource_group_name = var.resource_group_name
 }
 
 resource "azurerm_private_dns_zone_virtual_network_link" "postgres" {
   name                  = "postgres-vnet-link"
   private_dns_zone_name = azurerm_private_dns_zone.postgres.name
-  virtual_network_id    = azurerm_virtual_network.main.id
-  resource_group_name   = azurerm_resource_group.main.name
+  virtual_network_id    = var.vnet_id
+  resource_group_name   = var.resource_group_name
 }
 
 resource "azurerm_postgresql_flexible_server" "main" {
   name                          = "psql-omer-unleash-ne"
-  resource_group_name           = azurerm_resource_group.main.name
-  location                      = azurerm_resource_group.main.location
+  resource_group_name           = var.resource_group_name
+  location                      = var.location
   version                       = "16"
-  delegated_subnet_id           = azurerm_subnet.db.id
+  delegated_subnet_id           = var.subnet_id
   private_dns_zone_id           = azurerm_private_dns_zone.postgres.id
   public_network_access_enabled = false
 
@@ -37,6 +38,7 @@ resource "azurerm_postgresql_flexible_server" "main" {
 
   depends_on = [azurerm_private_dns_zone_virtual_network_link.postgres]
 
+  # Azure picks the availability zone itself
   lifecycle {
     ignore_changes = [zone]
   }
@@ -49,7 +51,6 @@ resource "azurerm_postgresql_flexible_server_database" "unleash" {
   collation = "en_US.utf8"
 }
 
-# Spåret gets its own database on the same server as Unleash (no extra cost)
 resource "azurerm_postgresql_flexible_server_database" "sparet" {
   name      = "jobtracker"
   server_id = azurerm_postgresql_flexible_server.main.id

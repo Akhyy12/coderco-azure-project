@@ -1,0 +1,63 @@
+name: Terraform apply
+
+# Builds or updates the infrastructure in Azure. Started by hand from the Actions tab.
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write # required for OIDC
+  contents: read
+
+concurrency: terraform
+
+env:
+  ARM_USE_OIDC: true
+  ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+  ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  ACR_NAME: acrunleashdev
+
+jobs:
+  apply:
+    name: Apply
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform/infra
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+
+      - name: Log in to Azure (OIDC, no passwords)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Init
+        run: terraform init -input=false
+
+      # The Container Apps need an image to start. On a fresh setup the registry
+      # is empty, so create it first and push a first version of both images.
+      - name: Create the registry
+        run: terraform apply -input=false -auto-approve -target=module.registry
+
+      - name: Push first images if missing
+        working-directory: .
+        run: |
+          az acr login --name $ACR_NAME
+          for app in flask:app unleash:unleash; do
+            name=${app%%:*}; folder=${app##*:}
+            if ! az acr repository show --name $ACR_NAME --image $name:v1 > /dev/null 2>&1; then
+              docker build -t $ACR_NAME.azurecr.io/$name:v1 ./$folder
+              docker push $ACR_NAME.azurecr.io/$name:v1
+            fi
+          done
+
+      - name: Plan
+        run: terraform plan -input=false -out=tfplan
+
+      - name: Apply
+        run: terraform apply -input=false tfplan

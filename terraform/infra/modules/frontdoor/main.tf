@@ -1,22 +1,25 @@
-# Azure Front Door: HTTPS with a managed certificate on tm.omertiftikci.com,
-# in front of the Flask app. The DNS zone itself lives in bootstrap.
+# Azure Front Door in front of the Flask app: HTTPS with a certificate that
+# Azure creates and renews, HTTP redirected to HTTPS, and the custom domain.
+# The DNS zone itself lives in bootstrap, so it is only read here.
 
 data "azurerm_dns_zone" "main" {
-  name                = "omertiftikci.com"
-  resource_group_name = "rg-unleash-terraform"
+  name                = var.dns_zone_name
+  resource_group_name = var.dns_zone_resource_group
 }
 
 resource "azurerm_cdn_frontdoor_profile" "main" {
   name                = "afd-unleash-dev"
-  resource_group_name = azurerm_resource_group.main.name
+  resource_group_name = var.resource_group_name
   sku_name            = "Standard_AzureFrontDoor"
 }
 
+# Front Door's own address, e.g. tm-omertiftikci-xxxx.azurefd.net
 resource "azurerm_cdn_frontdoor_endpoint" "main" {
   name                     = "tm-omertiftikci"
   cdn_frontdoor_profile_id = azurerm_cdn_frontdoor_profile.main.id
 }
 
+# The apps behind Front Door, and how it checks that they are alive
 resource "azurerm_cdn_frontdoor_origin_group" "flask" {
   name                     = "og-flask"
   cdn_frontdoor_profile_id = azurerm_cdn_frontdoor_profile.main.id
@@ -37,17 +40,18 @@ resource "azurerm_cdn_frontdoor_origin_group" "flask" {
 resource "azurerm_cdn_frontdoor_origin" "flask" {
   name                           = "origin-flask"
   cdn_frontdoor_origin_group_id  = azurerm_cdn_frontdoor_origin_group.flask.id
-  host_name                      = azurerm_container_app.flask.ingress[0].fqdn
-  origin_host_header             = azurerm_container_app.flask.ingress[0].fqdn
+  host_name                      = var.origin_host
+  origin_host_header             = var.origin_host
   certificate_name_check_enabled = true
   weight                         = 1000
 }
 
+# The custom domain, with a managed certificate
 resource "azurerm_cdn_frontdoor_custom_domain" "tm" {
   name                     = "tm-omertiftikci-com"
   cdn_frontdoor_profile_id = azurerm_cdn_frontdoor_profile.main.id
   dns_zone_id              = data.azurerm_dns_zone.main.id
-  host_name                = "tm.omertiftikci.com"
+  host_name                = "${var.subdomain}.${var.dns_zone_name}"
 
   tls {
     certificate_type = "ManagedCertificate"
@@ -55,8 +59,9 @@ resource "azurerm_cdn_frontdoor_custom_domain" "tm" {
   }
 }
 
+# Proves to Azure that I own the domain, so it can issue the certificate
 resource "azurerm_dns_txt_record" "tm_validation" {
-  name                = "_dnsauth.tm"
+  name                = "_dnsauth.${var.subdomain}"
   zone_name           = data.azurerm_dns_zone.main.name
   resource_group_name = data.azurerm_dns_zone.main.resource_group_name
   ttl                 = 3600
@@ -66,6 +71,7 @@ resource "azurerm_dns_txt_record" "tm_validation" {
   }
 }
 
+# Sends all traffic to Flask, over HTTPS only
 resource "azurerm_cdn_frontdoor_route" "flask" {
   name                            = "route-flask"
   cdn_frontdoor_endpoint_id       = azurerm_cdn_frontdoor_endpoint.main.id
@@ -84,8 +90,9 @@ resource "azurerm_cdn_frontdoor_custom_domain_association" "tm" {
   cdn_frontdoor_route_ids        = [azurerm_cdn_frontdoor_route.flask.id]
 }
 
+# Points tm.<domain> to Front Door. Created last, when everything else is ready.
 resource "azurerm_dns_cname_record" "tm" {
-  name                = "tm"
+  name                = var.subdomain
   zone_name           = data.azurerm_dns_zone.main.name
   resource_group_name = data.azurerm_dns_zone.main.resource_group_name
   ttl                 = 3600

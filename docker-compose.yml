@@ -1,5 +1,4 @@
-# Local development only. Every value has a default, so `docker compose up --build`
-# works without a .env file. Put your own values in .env to override them.
+# Local development only. Passwords come from .env (copy .env.example).
 
 services:
   # Unleash: the feature flag server
@@ -11,9 +10,9 @@ services:
       DATABASE_HOST: db                      # the service name below is the hostname
       DATABASE_NAME: unleash                 # must match POSTGRES_DB
       DATABASE_USERNAME: unleash_user        # must match POSTGRES_USER
-      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-local-db-password}   # must match POSTGRES_PASSWORD
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD}   # must match POSTGRES_PASSWORD
       DATABASE_SSL: "false"                  # no TLS locally, "true" in Azure
-      INIT_BACKEND_API_TOKENS: ${UNLEASH_API_TOKEN:-default:development.local-dev-token}   # creates the token Spåret uses (same as in Azure)
+      INIT_BACKEND_API_TOKENS: ${UNLEASH_API_TOKEN}   # creates the token Spåret uses (same as in Azure)
     depends_on:
       db:
         condition: service_healthy           # start only when the database is ready
@@ -25,14 +24,14 @@ services:
       - "3000:3000"
     environment:
       UNLEASH_URL: http://unleash:4242/api
-      UNLEASH_API_TOKEN: ${UNLEASH_API_TOKEN:-default:development.local-dev-token}
+      UNLEASH_API_TOKEN: ${UNLEASH_API_TOKEN}
       DATABASE_HOST: db
       DATABASE_NAME: jobtracker              # its own database, next to "unleash"
       DATABASE_USERNAME: unleash_user
-      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-local-db-password}
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
       DATABASE_SSL: "false"
-      SECRET_KEY: ${SECRET_KEY:-local-dev-secret-key}              # signs the login cookie
-      APP_PASSWORD: ${APP_PASSWORD:-admin}          # the password you log in with
+      SECRET_KEY: ${SECRET_KEY}              # signs the login cookie
+      APP_PASSWORD: ${APP_PASSWORD}          # the password you log in with
       COOKIE_SECURE: "false"                 # locally we run on plain http
     depends_on:
       db:
@@ -46,7 +45,7 @@ services:
     environment:
       POSTGRES_DB: unleash
       POSTGRES_USER: unleash_user
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-db-password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       - unleash-db-data:/var/lib/postgresql/data   # data survives restarts
       - ./db/init:/docker-entrypoint-initdb.d:ro   # creates the jobtracker database (only on a new volume)
