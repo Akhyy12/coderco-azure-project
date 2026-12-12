@@ -31,9 +31,14 @@ class Flags:
         from UnleashClient import UnleashClient
 
         token = os.environ["UNLEASH_API_TOKEN"]
-        self.client = UnleashClient(
-            url=url, app_name="sparet", custom_headers={"Authorization": token}
-        )
+        try:
+            # Newer SDK versions take the token as api_key
+            self.client = UnleashClient(url=url, app_name="sparet", api_key=token)
+        except TypeError:
+            # Older versions want it as an Authorization header
+            self.client = UnleashClient(
+                url=url, app_name="sparet", custom_headers={"Authorization": token}
+            )
         self.client.initialize_client()
 
     def on(self, name):
